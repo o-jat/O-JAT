@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/*
+!data/PhysAD_VQA.jsonl
+!data/PhysAD_VQA_sft.jsonl
+outputs/
+checkpoints/
+.cache/
+*.egg-info/
+
+.DS_Store
