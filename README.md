@@ -1,4 +1,4 @@
-# O-JATf
+# O-JAT
 
 [Project webpage](https://o-jat.github.io/) · [Paper]() (coming soon)
 
@@ -8,8 +8,8 @@ Clone the repository with [Git LFS](https://git-lfs.com/) to download the suppli
 
 ```bash
 git lfs install
-git clone https://github.com/o-jat/O-JATf.git
-cd O-JATf
+git clone https://github.com/o-jat/O-JAT.git
+cd O-JAT
 ```
 
 Run the commands from this directory. Complete environment setup before downloading data.
