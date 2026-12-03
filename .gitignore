@@ -10,3 +10,15 @@ checkpoints/
 *.egg-info/
 
 .DS_Store
+
+# Local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+.huggingface/
+.aws/
+.ssh/
