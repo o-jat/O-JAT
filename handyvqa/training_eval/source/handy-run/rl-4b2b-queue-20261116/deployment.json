@@ -1,0 +1,349 @@
+{
+  "campaign_id": "rl-4b2b-queue-20261116",
+  "created_utc": "2026-11-17T02:57:22.345726+00:00",
+  "owner_thread_id": "01a1e56e-5345-7c90-afcc-1ba08d927c54",
+  "jobs": {
+    "23847581": {
+      "hardware": "a40",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "02:00:00",
+      "forecast_order": 0,
+      "task_overrides": {
+        "14": {
+          "retain_training_allocation": true,
+          "repair_notification_thread_id": "01a1ec9d-6329-7373-9a98-d8a23211977b",
+          "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+          "yield_training_after_job": "23886709",
+          "handoff_minimum_steps": 5,
+          "training_candidate": true,
+          "walltime": "10:00:00"
+        },
+        "15": {
+          "training_candidate": true,
+          "retain_training_allocation": true,
+          "walltime": "02:00:00",
+          "repair_notification_thread_id": "01a1ec9d-6329-7373-9a98-d8a23211977b",
+          "repair_notification_cli": "/u/ziyir2/.local/bin/codex"
+        }
+      },
+      "stage_parallel": true
+    },
+    "23847582": {
+      "hardware": "a40",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "02:00:00",
+      "forecast_order": 0,
+      "task_overrides": {
+        "0": {
+          "training_candidate": false,
+          "walltime": "06:00:00",
+          "retain_training_allocation": false,
+          "repair_notification_thread_id": "01a1ec9d-6329-7373-9a98-d8a23211977b",
+          "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+          "yield_training_after_job": "23886709",
+          "handoff_minimum_steps": 5
+        }
+      }
+    },
+    "23847583": {
+      "hardware": "a40",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "02:00:00",
+      "forecast_order": 0
+    },
+    "23847585": {
+      "hardware": "a40",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "02:00:00",
+      "forecast_order": 0,
+      "task_overrides": {
+        "1": {
+          "training_candidate": true,
+          "retain_training_allocation": true,
+          "walltime": "02:00:00",
+          "repair_notification_thread_id": "01a1ec9d-6329-7373-9a98-d8a23211977b",
+          "repair_notification_cli": "/u/ziyir2/.local/bin/codex"
+        }
+      }
+    },
+    "23847586": {
+      "hardware": "a40",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 0,
+      "evaluation_priority": [
+        "4b-rl",
+        "2b-rl"
+      ]
+    },
+    "23886706": {
+      "hardware": "a100",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 1
+    },
+    "23886707": {
+      "hardware": "a100",
+      "gpu_count": 4,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 1
+    },
+    "23886709": {
+      "hardware": "a100",
+      "gpu_count": 4,
+      "training_candidate": true,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 1,
+      "retain_training_allocation": true,
+      "repair_notification_thread_id": "01a1ec9d-6329-7373-9a98-d8a23211977b",
+      "repair_notification_cli": "/u/ziyir2/.local/bin/codex"
+    },
+    "23731409": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "04:00:00",
+      "forecast_order": 2
+    },
+    "23812663": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "04:00:00",
+      "forecast_order": 2
+    },
+    "23833743": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "04:00:00",
+      "forecast_order": 2
+    },
+    "23731408": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "04:00:00",
+      "forecast_order": 2
+    },
+    "23886708": {
+      "hardware": "a100",
+      "gpu_count": 6,
+      "training_candidate": false,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 2,
+      "evaluation_priority": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "policy_workers": 2
+    },
+    "23886710": {
+      "hardware": "a100",
+      "gpu_count": 4,
+      "training_candidate": true,
+      "models": [
+        "4b-rl",
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 2,
+      "retain_training_allocation": true,
+      "repair_notification_thread_id": "01a1e34b-82fe-7b21-8676-324a6e387e87",
+      "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+      "evaluation_priority": [
+        "2b-rl",
+        "4b-rl"
+      ],
+      "policy_workers": 2
+    },
+    "24083248": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "2b-rl"
+      ],
+      "evaluation_models": [
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 2,
+      "retain_training_allocation": false,
+      "repair_notification_thread_id": "01a1e34b-82fe-7b21-8676-324a6e387e87",
+      "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+      "assignment_request": "/u/ziyir2/accuracy-results/h200-balanced-credit-20261121/request.json",
+      "credit_saving": true
+    },
+    "24083249": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "4b-rl"
+      ],
+      "evaluation_models": [
+        "4b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 2,
+      "retain_training_allocation": false,
+      "repair_notification_thread_id": "01a1e34b-82fe-7b21-8676-324a6e387e87",
+      "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+      "assignment_request": "/u/ziyir2/accuracy-results/h200-balanced-credit-20261121/request.json",
+      "credit_saving": true
+    },
+    "24083247": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "4b-rl"
+      ],
+      "evaluation_models": [
+        "4b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 2,
+      "retain_training_allocation": false,
+      "repair_notification_thread_id": "01a1e34b-82fe-7b21-8676-324a6e387e87",
+      "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+      "assignment_request": "/u/ziyir2/accuracy-results/h200-balanced-credit-20261121/request.json",
+      "credit_saving": true
+    },
+    "24083250": {
+      "hardware": "h200",
+      "gpu_count": 2,
+      "training_candidate": false,
+      "models": [
+        "2b-rl"
+      ],
+      "evaluation_models": [
+        "2b-rl"
+      ],
+      "walltime": "2-00:00:00",
+      "forecast_order": 2,
+      "retain_training_allocation": false,
+      "repair_notification_thread_id": "01a1e34b-82fe-7b21-8676-324a6e387e87",
+      "repair_notification_cli": "/u/ziyir2/.local/bin/codex",
+      "assignment_request": "/u/ziyir2/accuracy-results/h200-balanced-credit-20261121/request.json",
+      "credit_saving": true
+    }
+  },
+  "models": {
+    "4b-rl": "/work/nvme/bgiv/ziyir2/handy-run/models/handy-4b-full-rl-8c0e650b27f5",
+    "2b-rl": "/work/nvme/bgiv/ziyir2/handy-run/rl-4b2b-queue-20261116/training/rl/final"
+  },
+  "reference_code": "/work/nvme/bgiv/ziyir2/handy-run/hotfixes/rerun-mask-format5-gpu0-20261116T140932Z",
+  "dataset": "/work/nvme/bgiv/ziyir2/handy-run/rl-4b2b-queue-20261116/data",
+  "questions_per_model": 503,
+  "batch_size": 5,
+  "max_turns": 8,
+  "max_new_tokens": 4096,
+  "question_active_seconds": 3600,
+  "tracking_active_seconds": 1800,
+  "tracking_change_limit": 3000,
+  "training_data": "/work/nvme/bgiv/ziyir2/handy-run/data/rl-resume70/train.jsonl",
+  "training_policy": "Task23847581_14 is the replacement primary 2B RL trainer and job23886709 remains the authorized A100 backup. Resume the shared valid RL checkpoint using the unchanged full production recipe. One training lock prevents concurrent trainers. Retain allocations on failure, repair and retry; write new training files to the HDD pool. Task23847581_14 becomes evaluation-only once job23886709 has a validated complete optimizer checkpoint at step5 or later. Ended task23847582_0 and other campaign tasks are evaluation-only; 23847586_13 prioritizes 4B RL evaluation. User-authorized task23847585_1 also validates the repaired 2B RL run by resuming production training with its unchanged two-hour limit; it shares the same training lock, HDD checkpoint output, and allocation retention on failure. User-authorized running task23847581_15 validates the repaired production 2B RL resume and HDD saving within its unchanged two-hour allocation; completed evaluation results are preserved.",
+  "missing_requirements": [
+    "Original 4B SFT validation split is not packaged. Use 3000 packaged training rows (750 four-turn trajectories), the existing one-epoch SFT recipe, and no invented validation split."
+  ],
+  "status": "deployed",
+  "tool_models_by_family": {
+    "rl": "General Qwen3-VL-32B-Instruct forStages1/3 and mergedQwen3-VL-32B-stage2-SFT forStage2"
+  },
+  "operational_differences_from_h200": [
+    "Persistent policy processes and long-lived32B servers; hardware-aware dual residency with safe stage switching when needed.",
+    "Concurrent lanes share serialized server/tool access; scheduling waits excluded from active question clock.",
+    "Complete SFT/RL checkpoints before short-allocation deadlines; same two-rank production training recipe and judge reward."
+  ],
+  "supersedes": "/work/nvme/bgiv/ziyir2/handy-run/pending-4b2b-20261116/deployment.json",
+  "training_base_model": "/work/nvme/bgiv/ziyir2/handy-run/models/Qwen3-VL-2B-Instruct",
+  "requested_job_ids": [
+    "23847581",
+    "23847582",
+    "23847583",
+    "23847585",
+    "23847586",
+    "23886706",
+    "23886707",
+    "23886709",
+    "23731409",
+    "23812663",
+    "23833743",
+    "23731408"
+  ],
+  "additional_previously_authorized_job_ids": [
+    "23886708",
+    "23886710"
+  ],
+  "evaluation_policy": "RL only: each model gets the exact503 single-answer questions, latest8B RL prompts/toolpipeline and merged32B Stage2 model. Durable per-question locks prevent duplicate execution across every job and policy lane. Preserve prior unrelated results.",
+  "deployed_utc": "2026-11-17T03:10:38.769803+00:00",
+  "evaluation_config_hash": "ca88ad7342a4885fc47b6cbc7662b5a93927f09c32b390e7579f0dc8aed80910",
+  "evaluation_config_hash_reason": "Retain original evaluation identity across training-judge logging repair; evaluation models, data, tools and settings unchanged. Current executable source hash is recorded separately in worker/plan manifests.",
+  "stage_parallel_policy": {
+    "enabled_array": "23847581",
+    "model": "4b-rl",
+    "scheduling": "Per-question progression across disjoint resident general/specialist groups; general prepare and stage3 serialized; policy serialized with its colocated tool group.",
+    "activation": "Existing supervised dispatcher reloads only after its pending cohort finishes; following array tasks load the new source at startup."
+  }
+}

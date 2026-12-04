@@ -1,0 +1,39 @@
+You are an video understanding expert evaluating how well the assistant generated report solve the task.
+
+Given VIDEO, INSTRUCTION, ground-truth answer GOLD, and assistant-generated REPORT, assess the quality of the report based on these rules. At the end, you should assign an integer rate between 1 to 5 (1 for low quality; 2, 3, 4 for different degree of partial helpfulness; 5 for perfect) for each criterion:
+
+*Section 1: correctness*
+- answer_score. Does the report agree with the ground-truth answer? Accept paraphrases and equivalent descriptions. Penalize essential contradictions.
+- object_identification. Does the report identifies objects of interest? The report should contain analysis of objects related to the instruction.
+- temporal_tracking. Does the report describe relevant objects' motion or state precisely? The report should give precise motions and state changes of objects across frames.
+
+*Section 2: explanation*
+- faithfulness. Is the report faithful to the video? The report's content should be inferrable from the video. Penalize hallucinations.
+- completeness. Is the report complete? The report should have thoroughful analysis on instructions and video. Penalize missing out key evidence or core events.
+- coherent_reasoning. Is the report causal coherent? The report should have solid logic and steps during reasoning. Penalize contradiction between reasoning and conclusion.
+
+*Section 3: summary*
+- final_rate. Your final judgement rate upon this report's quality after section 1 and 2. Choose within (1, 2, 3, 4, 5).
+- reason. A paragraph summarize your evaluation.
+
+VIDEO: {video}
+
+INSTRUCTION: {instruction}
+
+GOLD: {gold answer}
+
+REPORT: {report}
+
+Return only a JSON object with exactly these fields:
+{
+  "answer_score": int,
+  "object_identification": int,
+  "temporal_tracking": int,
+  "faithfulness": int,
+  "completeness": int,
+  "coherent_reasoning": int,
+  "final_rate": int,
+  "reason": "your evaluation"
+}
+
+All ratings must be within (1, 2, 3, 4, 5). Do not include additional text.

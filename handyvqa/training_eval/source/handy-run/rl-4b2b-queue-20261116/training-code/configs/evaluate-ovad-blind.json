@@ -1,0 +1,11 @@
+{
+  "source": "/scratch/ziyir2/GU_SFT/tools/ovad-blind-source-v2/O_V_distill",
+  "native_config": "/u/ziyir2/GU_SFT/configs/ovad-blind-native.yaml",
+  "thirdparty": "/scratch/ziyir2/GU_SFT/tools/thirdparty",
+  "worker_python": "/scratch/ziyir2/GU_SFT/venvs/tools/bin/python",
+  "sam3_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/sam3.pt",
+  "model_path": "/scratch/ziyir2/GU_SFT/cache/huggingface/hub/models--Qwen--Qwen3-VL-32B-Instruct/snapshots/0cfaf48183f594c314753d30a4c4974bc75f3ccb",
+  "questions": "/scratch/ziyir2/GU_SFT/data/ovad-validation-blind-v1/inference/questions.jsonl",
+  "question_timeout_seconds": 1800,
+  "concurrency": 4
+}

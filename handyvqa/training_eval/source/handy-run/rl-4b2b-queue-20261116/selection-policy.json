@@ -1,0 +1,18 @@
+{
+  "mode": "category_deficit",
+  "campaign_id": "rl-4b2b-queue-20261116",
+  "config_hash": "ca88ad7342a4885fc47b6cbc7662b5a93927f09c32b390e7579f0dc8aed80910",
+  "membership_sha256": "bf347aa58bd931aabbf5c4eae87dbb150fa2b2367e9eab686e51e2a83421c237",
+  "category_counts": {
+    "action": 90,
+    "process": 89,
+    "location": 93,
+    "state": 92,
+    "parts": 93,
+    "objects": 46
+  },
+  "seed": "handy-category-balance-20261119",
+  "created_utc": "2026-11-20T00:08:11.388997+00:00",
+  "rule": "Largest absolute category deficit against all 503 test questions, counting terminal records plus held claims separately per model; deterministic SHA256 within category; no correctness-based selection.",
+  "dataset_sha256": "bdab10439c9289c183e0c83fbfaf4f21bcc769c6a8c236eebbaa7f0b7a2eba78"
+}

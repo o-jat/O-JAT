@@ -1,0 +1,24 @@
+--- a/task_runtime.py
++++ b/task_runtime.py
+@@ -35,8 +35,12 @@
+ def ask(prompt, images=(), *, client=None, model=None, content=None, private=False, name="vlm"):
+     """Return answer content. Cache the raw response before checking its format."""
+     context = read(os.environ["OVAD_TASK_CONTEXT"])
++    if os.environ.get("OVAD_BLIND_REQUIRED") == "1" and context.get("evaluation") is not True:
++        raise ValueError("Blind execution requires evaluation=True on every model call")
+     row = context["row"]
+     model = model or os.environ["OVAD_VLM_MODEL"]
++    if os.environ.get("OVAD_BLIND_REQUIRED") == "1" and model != "Qwen/Qwen3-VL-32B-Instruct":
++        raise ValueError("Blind baseline requires the stock Qwen3-VL-32B-Instruct model")
+     stage = os.environ.get("OVAD_TASK_STAGE", "stage1")
+     user_text = EVIDENCE_RULES + "\n" + dumps({"question": row["question"], "options": row["options"]})
+     user_text += "\n" + prompt
+@@ -89,6 +93,8 @@
+                     messages=[messages[0], {"role": "user", "content": active_blocks}],
+                     max_tokens=context["max_output_tokens"], temperature=0)
+                 raw = response.choices[0].message.content
++                if os.environ.get("OVAD_BLIND_REQUIRED") == "1" and response.model != model:
++                    raise ValueError("Endpoint returned a different model")
+         except Exception as exc:
+             # Keep authentication data and server response bodies out of logs.
+             error = {"error_type": type(exc).__name__, "stage": stage,

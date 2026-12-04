@@ -1,0 +1,8 @@
+{
+  "reason": "Remove embedded credential from legacy launch scripts",
+  "files": [
+    "source/handy-run/rl-4b2b-queue-20261116/code/TubeletGraph/run_pipe.slurm",
+    "source/handy-run/rl-4b2b-queue-20261116/tool-repo/run_pipe.slurm"
+  ],
+  "replacement": "Read OPENAI_API_KEY from caller environment; no credential stored"
+}

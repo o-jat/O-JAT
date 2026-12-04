@@ -1,0 +1,7 @@
+[
+  {
+    "path": "/work/nvme/bgiv/ziyir2/handy-run/ovad-evaluation/thirdparty/detectron2/detectron2/model_zoo/configs",
+    "reason": "directory symlink",
+    "target": "/work/nvme/bgiv/ziyir2/handy-run/ovad-evaluation/thirdparty/detectron2/configs"
+  }
+]

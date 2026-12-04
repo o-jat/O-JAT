@@ -1,0 +1,17 @@
+{
+  "collected_utc": "2026-11-21T04:12:05.381947+00:00",
+  "source_root": "/work/nvme/bgiv/ziyir2/handy-run",
+  "campaign": "rl-4b2b-queue-20261116",
+  "deployed_manifest_sha256": "d614042bccd497d647953ac5977f4bcf1806ec3c7d12438ce3dedb443c55053d",
+  "matched_deployment_pins": 479,
+  "unpackaged_pins": [],
+  "source_files": 2212,
+  "source_bytes": 109491561,
+  "source_changed_during_collection": [],
+  "supplement": "Four legacy recipe files included for CPU reward-equivalence regression test",
+  "credential_redactions": [
+    "source/handy-run/rl-4b2b-queue-20261116/code/TubeletGraph/run_pipe.slurm",
+    "source/handy-run/rl-4b2b-queue-20261116/tool-repo/run_pipe.slurm"
+  ],
+  "unchanged_deployment_entries": 477
+}

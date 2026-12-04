@@ -1,0 +1,6 @@
+# Install CPU torch==2.8.0 and torchvision==0.23.0 first from
+# https://download.pytorch.org/whl/cpu, then install this file in the merge venv.
+transformers==4.57.1
+peft==0.17.1
+accelerate==1.10.1
+Pillow>=10

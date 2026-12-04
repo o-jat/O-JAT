@@ -1,0 +1,80 @@
+{
+  "repo_id": "Joshkn/handy-4b-sft",
+  "requested_revision": "main",
+  "revision": "8c0e650b27f569554e2ccbf2ba99a20d861ece73",
+  "local_path": "/work/nvme/bgiv/ziyir2/handy-run/models/handy-4b-full-rl-8c0e650b27f5",
+  "verified_at": "2026-11-12T18:14:27.899075+00:00",
+  "files": [
+    {
+      "file": ".gitattributes",
+      "size": 1570
+    },
+    {
+      "file": "README.md",
+      "size": 1126
+    },
+    {
+      "file": "added_tokens.json",
+      "size": 707
+    },
+    {
+      "file": "chat_template.jinja",
+      "size": 5292
+    },
+    {
+      "file": "config.json",
+      "size": 1622
+    },
+    {
+      "file": "generation_config.json",
+      "size": 160
+    },
+    {
+      "file": "gu_sft_config.json",
+      "size": 198
+    },
+    {
+      "file": "merges.txt",
+      "size": 1671853
+    },
+    {
+      "file": "model-00001-of-00002.safetensors",
+      "size": 4990497880,
+      "sha256": "246305288ec776b6102cef31320ea03f1dff7edee63c030e70e4319953e2a121"
+    },
+    {
+      "file": "model-00002-of-00002.safetensors",
+      "size": 4663133960,
+      "sha256": "b75ec0da6ceaaf3b2f249518985a1b54bf9947ce4ed147cc0e9d1c27c62ba972"
+    },
+    {
+      "file": "model.safetensors.index.json",
+      "size": 64836
+    },
+    {
+      "file": "preprocessor_config.json",
+      "size": 787
+    },
+    {
+      "file": "special_tokens_map.json",
+      "size": 613
+    },
+    {
+      "file": "tokenizer.json",
+      "size": 11422922,
+      "sha256": "21f6994642cfbd8473e43b4fae1d60d4a953aea1419dc28b4ae3f41778cd0924"
+    },
+    {
+      "file": "tokenizer_config.json",
+      "size": 5598
+    },
+    {
+      "file": "video_preprocessor_config.json",
+      "size": 817
+    },
+    {
+      "file": "vocab.json",
+      "size": 2776833
+    }
+  ]
+}

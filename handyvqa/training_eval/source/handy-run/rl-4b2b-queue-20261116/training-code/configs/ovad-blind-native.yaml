@@ -1,0 +1,107 @@
+name: Native O-VAD with HanDyVQA task instructions
+stage1_filter:
+  cross_prompt_iou: 0.8
+  min_area_pixels: 100
+  min_area_fraction: 0.0005
+paths:
+  intermdir: ./_interm_out
+  outdir: ./_pred_out
+  visdir: ./_vis_out
+  evaldir: ./_quant_out
+datasets:
+  custom:
+    name: custom
+    data_dir: ./_custom_dataset
+    image_dir: ./_custom_dataset/JPEGImages
+    anno_dir: ./_custom_dataset/Annotations
+    split_dir: ./splits/custom
+    image_format: ''
+    anno_format: ''
+    fps: 30
+entity_seg:
+  cropformer:
+    project_path: /scratch/ziyir2/GU_SFT/tools/thirdparty/Entity/Entityv2/CropFormer
+    config_path: /scratch/ziyir2/GU_SFT/tools/thirdparty/Entity/Entityv2/CropFormer/configs/entityv2/entity_segmentation/cropformer_hornet_3x.yaml
+    opts:
+    - MODEL.WEIGHTS
+    - /scratch/ziyir2/GU_SFT/models/tools/CropFormer_hornet_3x_03823a.pth
+    confidence_threshold: 0.5
+  sam_automask:
+    model_weights: /scratch/ziyir2/GU_SFT/models/tools/sam2.1_hiera_large.pt
+    config: configs/sam2.1/sam2.1_hiera_l.yaml
+    kwargs:
+      points_per_side: 32
+      points_per_batch: 64
+      pred_iou_thresh: 0.75
+      stability_score_thresh: 0.95
+      stability_score_offset: 1.0
+      mask_threshold: 0.0
+tubelet:
+  entity_method: cropformer
+  tracker:
+    name: SAM2.1
+    module: SAM2
+    model_weights: /scratch/ziyir2/GU_SFT/models/tools/sam2.1_hiera_large.pt
+    model_cfg: configs/sam2.1/sam2.1_hiera_l.yaml
+    multi_mask: false
+  init_entity_thrd: 0.0005
+  fill_entity_thrd: 0.0016
+  fill_coverage_thrd: 0.25
+  rm_init_entity_thrd: 0.75
+  collect_spacing: 30
+  prox_tracker:
+    name: SAM2.1
+    module: SAM2
+    model_weights: /scratch/ziyir2/GU_SFT/models/tools/sam2.1_hiera_large.pt
+    model_cfg: configs/sam2.1/sam2.1_hiera_l.yaml
+    multi_mask: true
+sem_sim:
+  name: fcclip
+  project_path: /scratch/ziyir2/GU_SFT/tools/thirdparty/fc-clip
+  config_path: /scratch/ziyir2/GU_SFT/tools/thirdparty/fc-clip/configs/coco/panoptic-segmentation/fcclip/fcclip_convnext_large_eval_ade20k.yaml
+  opts:
+  - MODEL.WEIGHTS
+  - /scratch/ziyir2/GU_SFT/models/tools/fcclip_cocopan.pth
+  - MODEL.FC_CLIP.CLIP_PRETRAINED_WEIGHTS
+  - /scratch/ziyir2/GU_SFT/models/tools/open_clip_model.safetensors
+methods:
+  Ours:
+    name: Ours
+    module: TubeletGraph
+    tubelet_dirname: tubelets_{}_cropformer_fcclip
+    thrds:
+      mm_cover: 0.3
+      clip_sim_max: 0.7
+vlm:
+  openai_model: Qwen/Qwen3-VL-32B-Instruct
+  base_url: ''
+  init_color_rgb:
+  - 245
+  - 0
+  - 150
+  init_color_name: pink
+  query_color_rgb:
+  - 0
+  - 245
+  - 245
+  query_color_name: cyan-blue
+eval:
+  obj_id: '0'
+  skip_first_frame: true
+  temploc_max_pad: 0
+distillation:
+  stage1_target_policy: question_relevant_v1
+  stage2_instance_policy: grounded_identity_v2
+  stage1_scan_policy: missing_targets_v1
+  stage1_initial_scan_frames: 5
+  stage1_additional_scan_frames: 5
+  stage2_mask_policy: nonempty_masks_v1
+  max_corrective_retries: 0
+  tracking_frame_stride: 5
+  sample_interval: 2
+  sam3_python: /scratch/ziyir2/GU_SFT/venvs/tools/bin/python
+  tracking_python: /scratch/ziyir2/GU_SFT/venvs/tools/bin/python
+  sam3_checkpoint: /scratch/ziyir2/GU_SFT/models/tools/sam3.pt
+  teacher_model: Qwen/Qwen3-VL-32B-Instruct
+  api: chat
+  max_output_tokens: 2048

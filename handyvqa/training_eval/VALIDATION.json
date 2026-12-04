@@ -1,0 +1,31 @@
+{
+  "verified_utc": "2026-11-21T04:18:30.933412+00:00",
+  "source_files_verified": 2212,
+  "deployed_manifest_entries_verified": 479,
+  "python_syntax_files": 324,
+  "shell_syntax_files": 64,
+  "cpu_regression_tests_passed": 34,
+  "cpu_regression_log": "provenance/cpu-regression-tests.txt",
+  "relocation": {
+    "relocation": "passed",
+    "annotation_checksums": "passed",
+    "media_path_relocation": "passed",
+    "internal_links": 8,
+    "rl_launcher_code_link": "passed",
+    "evaluation_plan_unique_questions": 503,
+    "model_execution": false
+  },
+  "unchanged_deployed_entries": 477,
+  "credential_redacted_legacy_scripts": 2,
+  "gpu_execution_performed": false,
+  "dependencies_installed": false,
+  "live_campaign_mutated": false,
+  "excluded_large_assets": [
+    "model weights",
+    "videos",
+    "optimizer checkpoints",
+    "virtual environments",
+    "compiled CUDA extensions",
+    "results and live state"
+  ]
+}

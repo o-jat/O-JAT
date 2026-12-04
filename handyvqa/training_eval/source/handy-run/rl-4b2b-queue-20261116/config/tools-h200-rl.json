@@ -1,0 +1,23 @@
+{
+  "python": "/work/nvme/bgiv/ziyir2/handy-run/ovad-evaluation/.venv-tools/bin/python",
+  "repo": "/work/nvme/bgiv/ziyir2/handy-run/rl-4b2b-queue-20261116/tool-repo",
+  "thirdparty_root": "/work/nvme/bgiv/ziyir2/handy-run/policy-evaluation/thirdparty",
+  "graph_config": "/work/nvme/bgiv/ziyir2/handy-run/policy-evaluation/config/graph-config.yaml",
+  "qwen_model": "/work/nvme/bgiv/ziyir2/handy-run/models/Qwen3-VL-32B-Instruct",
+  "stage2_model": "/work/nvme/bgiv/ziyir2/handy-run/models/Qwen3-VL-32B-stage2-SFT-merged",
+  "sam3_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/sam3.pt",
+  "sam2_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/sam2.1_hiera_large.pt",
+  "cropformer_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/CropFormer_hornet_3x_03823a.pth",
+  "fcclip_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/fcclip_cocopan.pth",
+  "clip_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/open_clip_model.safetensors",
+  "timeout_seconds": 600,
+  "tracking_source_stride": 5,
+  "state_change_sample_interval": 4,
+  "question_relevant_objects": true,
+  "grounding_frame_interval": 10,
+  "state_change_cache_dir": "/work/nvme/bgiv/ziyir2/handy-run/rl-4b2b-queue-20261116/cache/h200",
+  "keep_artifacts": true,
+  "stage1_initial_scan_frames": 5,
+  "stage1_additional_scan_frames": 5,
+  "stage2_variant": "sft"
+}

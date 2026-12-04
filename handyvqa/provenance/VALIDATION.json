@@ -1,0 +1,25 @@
+{
+  "checked_utc": "2026-11-21T08:10:35.640287+00:00",
+  "root_tests": {
+    "ran": 255,
+    "passed": 243,
+    "skipped": 12,
+    "environment": "existing TubeletGraph worker"
+  },
+  "training_bridge_tests": {
+    "passed": 2
+  },
+  "relocated_training_cpu_regression_tests": {
+    "passed": 34
+  },
+  "training_eval_checksums": {
+    "passed": 2229
+  },
+  "first_party_and_snapshot_python_syntax_files": 399,
+  "credential_scan": "passed",
+  "source_media_included": false,
+  "model_weights_included": false,
+  "gpu_execution_performed": false,
+  "paid_api_calls_performed": false,
+  "relocation_helper": "passed"
+}
