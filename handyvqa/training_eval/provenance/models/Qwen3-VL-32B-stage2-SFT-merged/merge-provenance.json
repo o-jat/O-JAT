@@ -1,0 +1,65 @@
+{
+  "base_revision": "0cfaf48183f594c314753d30a4c4974bc75f3ccb",
+  "adapter": "/work/nvme/bgiv/qilong/train_ckpt/QiLong26__Qwen3-VL-32B-stage2-SFT/adapter_final",
+  "adapter_sha256": "417c05cc01aa51f67a6d600c667511671505f954b4bb5f018a46ea793fc2fda9",
+  "merged_linear_layers": 448,
+  "formula": "base_bf16 + ((B_float32 @ A_float32) * alpha/r).to(bfloat16)",
+  "shards": [
+    {
+      "shard": "model-00001-of-00014.safetensors",
+      "sha256": "fa5eb42340696c4433d8d7bb13b30c187be68216648c32de99f62fd4bcef1425"
+    },
+    {
+      "shard": "model-00002-of-00014.safetensors",
+      "sha256": "7774a54c8b3cb957d1862fd86568934ec6144b5bb5bf50fcfd3742c33a5fc6a2"
+    },
+    {
+      "shard": "model-00003-of-00014.safetensors",
+      "sha256": "c301e2007d4077e6666eaf19f2c46bc306b5f5f8c2127916d8175e8c999d99e4"
+    },
+    {
+      "shard": "model-00004-of-00014.safetensors",
+      "sha256": "cabad00bfaa8ce454abd08b2bc0bb5c3d7031f3af4cce0e08e0e57b88a6ae20b"
+    },
+    {
+      "shard": "model-00005-of-00014.safetensors",
+      "sha256": "62abeab98fcda99cee501c403017d2811cfebf14634a5dff0756c589a627ce88"
+    },
+    {
+      "shard": "model-00006-of-00014.safetensors",
+      "sha256": "e9497193f2844a30051fa6689eabba1f6256eb99043782c5051f55bd1299a44a"
+    },
+    {
+      "shard": "model-00007-of-00014.safetensors",
+      "sha256": "69affb9604be96144034438deced455533e7972e0849de59d8b0e5bdebbb295a"
+    },
+    {
+      "shard": "model-00008-of-00014.safetensors",
+      "sha256": "68005fbf32505346c6d2fe244740e04aadc148ca709c80913788ef11ede75b22"
+    },
+    {
+      "shard": "model-00009-of-00014.safetensors",
+      "sha256": "bbc0ad8f9872b151a27106a4937e0bcce1851f55b3970d1f5b71be36370d7142"
+    },
+    {
+      "shard": "model-00010-of-00014.safetensors",
+      "sha256": "ca9ed652e947bc2f4a28041c3e52d9c16fdb99b84377f95cea4273adcacb9c85"
+    },
+    {
+      "shard": "model-00011-of-00014.safetensors",
+      "sha256": "d7d8f8d0a4f00c48fc38b25075a3407ca7853dd2641ae8150708ac47f6da4d46"
+    },
+    {
+      "shard": "model-00012-of-00014.safetensors",
+      "sha256": "99a799e62bb6724b659125f546bd404114813b1cd7de2014940a7bd777d4777c"
+    },
+    {
+      "shard": "model-00013-of-00014.safetensors",
+      "sha256": "21ab3fdaa39ce6a16133daef876f4c0eff856ff881bf495f5fd4efeff6de6571"
+    },
+    {
+      "shard": "model-00014-of-00014.safetensors",
+      "sha256": "1c01403aff0132e1a70f8e5ac60349b42a5f2dbf67120e6b123131d56a73a49f"
+    }
+  ]
+}

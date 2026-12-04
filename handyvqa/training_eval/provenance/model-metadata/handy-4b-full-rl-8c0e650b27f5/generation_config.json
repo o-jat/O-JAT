@@ -1,0 +1,11 @@
+{
+  "do_sample": true,
+  "eos_token_id": [
+    151645,
+    151645,
+    151643
+  ],
+  "pad_token_id": 151643,
+  "top_k": 0,
+  "transformers_version": "4.57.1"
+}

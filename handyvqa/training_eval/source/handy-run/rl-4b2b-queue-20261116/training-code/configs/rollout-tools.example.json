@@ -1,0 +1,14 @@
+{
+  "python": "/scratch/ziyir2/GU_SFT/venvs/sft/bin/python",
+  "repo": "/u/ziyir2/GU_SFT/TubeletGraph",
+  "graph_config": "/u/ziyir2/GU_SFT/TubeletGraph/configs/default.yaml",
+  "qwen_model": "/scratch/ziyir2/GU_SFT/cache/huggingface/hub/models--Qwen--Qwen3-VL-32B-Instruct/snapshots/0cfaf48183f594c314753d30a4c4974bc75f3ccb",
+  "stage2_model": "/scratch/ziyir2/GU_SFT/models/Qwen3-VL-32B-stage2-SFT-merged",
+  "sam3_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/sam3.pt",
+  "sam2_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/sam2.1_hiera_large.pt",
+  "cropformer_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/CropFormer_hornet_3x_03823a.pth",
+  "fcclip_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/fcclip_cocopan.pth",
+  "clip_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/convnext_large_d_320_laion2b_s29b_b131k_ft_soup.bin",
+  "timeout_seconds": 3600,
+  "keep_artifacts": false
+}

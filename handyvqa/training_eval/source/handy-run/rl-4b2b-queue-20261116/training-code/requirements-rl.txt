@@ -1,0 +1,4 @@
+# Validated against the existing SFT stack; keep its versions fixed.
+-r requirements.txt
+trl==0.24.0
+datasets==4.3.0

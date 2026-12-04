@@ -1,0 +1,259 @@
+Destination setup for OVAD evaluation and 4B RL
+Prepared 2026-11-10. Run the command blocks below in order in the same Bash shell.
+This guide is documentation, not an automatic installer. No models or dependencies
+were installed while preparing it, and destination GPU execution is not tested.
+
+1. Choose paths and extract all three archives
+
+You need the two original code archives, the latest supplement, and the
+supplement's .sha256 sidecar. Use absolute paths. HANDY_VALIDATION must be the
+directory containing videos/<category>/<question_id>.mp4 for the 545 validation
+clips you already transferred. Choose a new installation directory.
+
+```bash
+export HANDY_INBOX="/YOUR/copied-archives"
+export HANDY_ROOT="/YOUR/handy-run"
+export HANDY_VALIDATION="/YOUR/already-transferred-validation"
+mkdir -p "$HANDY_ROOT"
+cd "$HANDY_INBOX"
+sha256sum -c handy-supplement-20261110.tar.gz.sha256
+tar -xzf handy-supplement-20261110.tar.gz -C "$HANDY_ROOT"
+export HANDY_SUP="$HANDY_ROOT/handy-supplement-20261110"
+sha256sum -c "$HANDY_SUP/CODE_ARCHIVES_SHA256SUMS"
+tar -xzf ovad-evaluation-20261110.tar.gz -C "$HANDY_ROOT"
+tar -xzf rl-4b-20261110.tar.gz -C "$HANDY_ROOT"
+export HANDY_OVAD="$HANDY_ROOT/ovad-evaluation"
+export HANDY_RL="$HANDY_ROOT/rl-4b"
+export HANDY_MODELS="$HANDY_ROOT/models"
+mkdir -p "$HANDY_MODELS/tools" "$HANDY_ROOT/data" "$HANDY_ROOT/cache" "$HANDY_ROOT/runs"
+cd "$HANDY_SUP"
+sha256sum -c SHA256SUMS
+```
+
+The supplement contains all 750 training videos and both original annotation
+files. No dataset download is needed. The original code archive READMEs describe
+their source-only state; this supplement supplies the data they omitted.
+
+2. Host prerequisites
+
+Use Linux with Python 3.11 and venv support, an NVIDIA driver compatible with
+PyTorch CUDA 12.6, the CUDA 12.6 toolkit including nvcc, a C/C++ compiler, make,
+FFmpeg/ffprobe, curl and git. Have the machine administrator install any missing
+system packages/toolkit. A PyTorch wheel alone does not provide the compiler.
+
+OVAD uses two separate GPUs: one for the 32B model (80-GB-class or larger) and one
+for CV/tracking; the source allocation used 192 GiB host RAM. The preserved RL
+recipe uses three GPUs (two policy/reference plus one dedicated 32B judge), with
+H100/H200 and 320 GiB host RAM in the source allocation. These are source resource
+references, not a measured minimum for every destination. Run one workload at a
+time if they would share the same GPUs.
+
+```bash
+export CUDA_HOME="/usr/local/cuda-12.6"
+export PATH="$CUDA_HOME/bin:$PATH"
+export TORCH_CUDA_ARCH_LIST="9.0"
+export MAX_JOBS="2"
+command -v python3.11
+command -v ffmpeg
+command -v ffprobe
+command -v g++
+nvcc --version
+nvidia-smi
+```
+
+Change CUDA_HOME to the installed toolkit path. Architecture 9.0 is for H100/H200;
+use the destination GPU architecture when building on different hardware. Keep
+the packaged source patches and pinned runtime versions.
+
+3. Install the three runtime environments
+
+The OVAD policy and CV environments have different NumPy/dependency constraints;
+keep them separate. The RL environment has its own pinned TRL dependencies.
+These commands install dependencies and build native extensions, without running
+inference or submitting jobs. Run them where the CUDA toolkit is available.
+
+OVAD policy:
+```bash
+python3.11 -m venv "$HANDY_OVAD/.venv-policy"
+"$HANDY_OVAD/.venv-policy/bin/python" -m pip install --upgrade pip wheel packaging ninja 'setuptools<81'
+"$HANDY_OVAD/.venv-policy/bin/python" -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu126
+DS_BUILD_OPS=0 "$HANDY_OVAD/.venv-policy/bin/python" -m pip install -r "$HANDY_OVAD/requirements-policy.txt"
+```
+
+OVAD CV/tracking:
+```bash
+python3.11 -m venv "$HANDY_OVAD/.venv-tools"
+"$HANDY_OVAD/.venv-tools/bin/python" -m pip install --upgrade pip wheel packaging ninja setuptools==75.3.0
+"$HANDY_OVAD/.venv-tools/bin/python" -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu126
+"$HANDY_OVAD/.venv-tools/bin/python" -m pip install --no-build-isolation -r "$HANDY_OVAD/requirements-tools.txt"
+FORCE_CUDA=1 "$HANDY_OVAD/.venv-tools/bin/python" -m pip install --no-build-isolation --no-deps -e "$HANDY_OVAD/thirdparty/detectron2"
+FORCE_CUDA=1 SAM2_BUILD_ALLOW_ERRORS=0 "$HANDY_OVAD/.venv-tools/bin/python" -m pip install --no-build-isolation --no-deps -e "$HANDY_OVAD/thirdparty/sam2"
+FORCE_CUDA=1 "$HANDY_OVAD/.venv-tools/bin/python" -m pip install --no-build-isolation --no-deps -e "$HANDY_OVAD/thirdparty/sam3"
+FORCE_CUDA=1 "$HANDY_OVAD/.venv-tools/bin/python" -m pip install --no-build-isolation --no-deps "$HANDY_OVAD/thirdparty/Entity/Entityv2/CropFormer/mask2former/modeling/pixel_decoder/ops"
+```
+
+RL:
+```bash
+python3.11 -m venv "$HANDY_RL/.venv"
+"$HANDY_RL/.venv/bin/python" -m pip install --upgrade pip wheel packaging ninja 'setuptools<81'
+"$HANDY_RL/.venv/bin/python" -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu126
+DS_BUILD_OPS=0 "$HANDY_RL/.venv/bin/python" -m pip install --no-build-isolation -r "$HANDY_RL/code/requirements-rl.txt"
+```
+
+DeepSpeed CPUAdam builds lazily when actual RL training initializes; keep the
+toolkit/compiler available at runtime. Preserve deepspeed==0.18.2 and trl==0.24.0.
+
+4. Download the models
+
+Use a separate small download environment so updating the Hugging Face CLI does
+not change the pinned training/evaluation dependencies. SAM3 and Adobe EntitySeg
+require accepting their access conditions on Hugging Face using your own account:
+  https://huggingface.co/facebook/sam3
+  https://huggingface.co/datasets/qqlu1992/Adobe_EntitySeg
+Request/accept access there first, then authenticate below. No tokens belong in
+the archive or in the commands you share.
+
+```bash
+python3.11 -m venv "$HANDY_ROOT/.venv-download"
+"$HANDY_ROOT/.venv-download/bin/python" -m pip install --upgrade pip huggingface_hub gdown
+export HANDY_HF="$HANDY_ROOT/.venv-download/bin/hf"
+unset HF_HUB_OFFLINE TRANSFORMERS_OFFLINE HF_DATASETS_OFFLINE
+"$HANDY_HF" auth login
+"$HANDY_HF" download Joshkn/handy-4b-sft --revision a9707a723e7d81274d4e4a60a6bb193e5db3f00e --local-dir "$HANDY_MODELS/handy-4b-sft"
+"$HANDY_HF" download Qwen/Qwen3-VL-32B-Instruct --revision 0cfaf48183f594c314753d30a4c4974bc75f3ccb --local-dir "$HANDY_MODELS/Qwen3-VL-32B-Instruct"
+```
+
+The full custom SFT snapshot includes both weight shards, processor/tokenizer
+files and gu_sft_config.json. The same Qwen 32B snapshot serves OVAD and the RL
+judge, so download it once. Both launchers use local model paths and offline mode
+during execution; finish downloads first.
+
+OVAD also needs five CV weight files. Download only the named CropFormer weight
+from the dataset repository; do not download the entire image dataset.
+
+```bash
+"$HANDY_HF" download facebook/sam3 sam3.pt --revision 3c879f39826c281e95690f02c7821c4de09afae7 --local-dir "$HANDY_MODELS/tools"
+curl --fail --location --retry 3 https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt --output "$HANDY_MODELS/tools/sam2.1_hiera_large.pt"
+"$HANDY_HF" download qqlu1992/Adobe_EntitySeg CropFormer_model/Entity_Segmentation/CropFormer_hornet_3x/CropFormer_hornet_3x_03823a.pth --repo-type dataset --revision 143d5e7e2880dcf3df2df6570984143c2e9a9b45 --local-dir "$HANDY_MODELS/cropformer-download"
+cp "$HANDY_MODELS/cropformer-download/CropFormer_model/Entity_Segmentation/CropFormer_hornet_3x/CropFormer_hornet_3x_03823a.pth" "$HANDY_MODELS/tools/CropFormer_hornet_3x_03823a.pth"
+"$HANDY_ROOT/.venv-download/bin/gdown" 1-91PIns86vyNaL3CzMmDD39zKGnPMtvj --output "$HANDY_MODELS/tools/fcclip_cocopan.pth"
+"$HANDY_HF" download laion/CLIP-convnext_large_d_320.laion2B-s29B-b131K-ft-soup open_clip_model.safetensors --revision 654d0f80ff73c58e7281a3ca7dc425589049e2e1 --local-dir "$HANDY_MODELS/tools"
+```
+
+The FC-CLIP link is the upstream ConvNeXt-Large COCO checkpoint. The CLIP backbone
+is convnext_large_d_320 with laion2b_s29b_b131k_ft_soup, matching the packaged config.
+Do not substitute the similarly named convnext_large_d (without _320) checkpoint.
+SAM3, CropFormer and CLIP revisions above were resolved when this guide was made;
+the source handoff did not specify their historical repository revisions.
+MODEL_SOURCES.json records the repositories, revisions, filenames and sources.
+
+5. Prepare the data and destination paths
+
+These commands run on CPU and verify real video hashes. They do not load models.
+Output directories must not already exist. On a rerun, retain an already prepared
+directory or choose a new versioned output path; do not overwrite a prepared run.
+Keep the extracted source directories and models at their final locations after
+configuration, because generated JSON/YAML files contain absolute paths.
+
+OVAD: use the original validation annotations included in this package and the
+validation clips already transferred. HANDY_VALIDATION contains the videos/ folder.
+
+```bash
+"$HANDY_OVAD/.venv-policy/bin/python" "$HANDY_SUP/prepare_assets.py" ovad \
+  --annotations "$HANDY_SUP/original-annotations/validation.jsonl" \
+  --media-root "$HANDY_VALIDATION" \
+  --output "$HANDY_ROOT/data/ovad-validation-prepared"
+"$HANDY_OVAD/.venv-policy/bin/python" "$HANDY_OVAD/configure.py" \
+  --model "$HANDY_MODELS/Qwen3-VL-32B-Instruct" \
+  --questions "$HANDY_ROOT/data/ovad-validation-prepared/inference/questions.jsonl" \
+  --tool-weights "$HANDY_MODELS/tools" \
+  --worker-python "$HANDY_OVAD/.venv-tools/bin/python"
+```
+
+This creates 545 questions containing only the six public inference fields, plus
+scoring-only/held-out-key.jsonl with the unchanged correct answers. configure.py
+writes ovad-evaluation/config/native.yaml and config/evaluation.json with the
+destination source, model, worker, CV-weight and input paths. Only the scorer
+receives the key, after predictions are frozen.
+
+RL: use the 750 training clips already inside the supplement.
+
+```bash
+"$HANDY_RL/.venv/bin/python" "$HANDY_SUP/prepare_assets.py" rl-source \
+  --code "$HANDY_RL/code" \
+  --media-root "$HANDY_SUP/rl-source" \
+  --output "$HANDY_ROOT/data/rl-prepared"
+"$HANDY_RL/.venv/bin/python" - <<'PY'
+import json
+import os
+from pathlib import Path
+root = Path(os.environ['HANDY_ROOT']).resolve()
+models = Path(os.environ['HANDY_MODELS']).resolve()
+rl = Path(os.environ['HANDY_RL']).resolve()
+config = {
+    'sft_model': str(models / 'handy-4b-sft'),
+    'judge_model': str(models / 'Qwen3-VL-32B-Instruct'),
+    'train_jsonl': str(root / 'data/rl-prepared/reconstructed-train.jsonl'),
+    'output_dir': str(root / 'runs/handy-4b-rl'),
+    'frame_cache': str(root / 'cache/rl_frames'),
+    'judge_cache': str(root / 'cache/rl_judge/report-scores.sqlite3'),
+    'policy_gpus': ['0', '1'],
+    'judge_gpu': '2',
+}
+(root / 'cache/rl_judge').mkdir(parents=True, exist_ok=True)
+with (rl / 'config/destination.json').open('x') as stream:
+    json.dump(config, stream, indent=2)
+    stream.write('\n')
+print(rl / 'config/destination.json')
+PY
+```
+
+The prepared file adds the required metadata, applies the transferred task-v2
+instruction, and resolves media paths for all 3,000 training rows. History,
+outputs and system messages remain unchanged. It is derived from the verified
+SFT source; byte identity with the old cluster-prepared file was not verified.
+The launcher selects its 938 prompt groups; do not manually reduce the data.
+Adjust GPU IDs in destination.json to your allocation. The launcher supplies its
+packaged ZeRO-2 configuration. If destination.json already exists, inspect/edit it
+instead of rerunning the config-writing block.
+
+6. Launch actual work when setup is finished
+
+OVAD evaluates the full 545 questions. The command blocks below execute actual
+production work. No smoke inference, extra pilots or Slurm submissions are added.
+
+```bash
+"$HANDY_OVAD/.venv-policy/bin/python" "$HANDY_OVAD/run.py" \
+  --root "$HANDY_ROOT/runs/ovad-validation" --vlm-gpu 0 --tracking-gpu 1
+```
+
+After all shards complete, merge predictions and score:
+
+```bash
+cd "$HANDY_OVAD/code"
+"$HANDY_OVAD/.venv-policy/bin/python" -m gu_sft.ovad_blind merge --root "$HANDY_ROOT/runs/ovad-validation"
+"$HANDY_OVAD/.venv-policy/bin/python" -m gu_sft.ovad_score \
+  --root "$HANDY_ROOT/runs/ovad-validation" \
+  --key "$HANDY_ROOT/data/ovad-validation-prepared/scoring-only/held-out-key.jsonl"
+```
+
+RL starts a fresh output from the downloaded custom SFT model:
+
+```bash
+"$HANDY_RL/.venv/bin/python" "$HANDY_RL/run.py" --config "$HANDY_RL/config/destination.json"
+```
+
+For OVAD continuation, reuse the same run root and unchanged inputs/config/model.
+For RL, use --resume only after this run saves a complete optimizer checkpoint.
+The old failed cluster run has no complete optimizer checkpoint. RL logs are in
+runs/handy-4b-rl-launcher-logs/; checkpoints/final model are in runs/handy-4b-rl/.
+
+Reference sources for the download commands
+  https://huggingface.co/docs/huggingface_hub/guides/cli
+  https://huggingface.co/Joshkn/handy-4b-sft/tree/a9707a723e7d81274d4e4a60a6bb193e5db3f00e
+  https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct/tree/0cfaf48183f594c314753d30a4c4974bc75f3ccb
+  https://huggingface.co/facebook/sam3
+  https://github.com/facebookresearch/sam2
+  https://huggingface.co/datasets/qqlu1992/Adobe_EntitySeg
+  https://github.com/bytedance/fc-clip
+  https://huggingface.co/laion/CLIP-convnext_large_d_320.laion2B-s29B-b131K-ft-soup

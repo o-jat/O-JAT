@@ -1,0 +1,55 @@
+{
+  "prepared": "2026-11-10",
+  "models": {
+    "custom_4b_sft": {
+      "repo_id": "Joshkn/handy-4b-sft",
+      "revision": "a9707a723e7d81274d4e4a60a6bb193e5db3f00e",
+      "download": "complete snapshot",
+      "destination": "models/handy-4b-sft",
+      "metadata_and_required_file_inventory_verified": true
+    },
+    "qwen32b": {
+      "repo_id": "Qwen/Qwen3-VL-32B-Instruct",
+      "revision": "0cfaf48183f594c314753d30a4c4974bc75f3ccb",
+      "download": "complete snapshot",
+      "destination": "models/Qwen3-VL-32B-Instruct",
+      "used_for": [
+        "OVAD",
+        "RL judge"
+      ],
+      "revision_source": "original code handoff"
+    },
+    "sam3": {
+      "repo_id": "facebook/sam3",
+      "revision": "3c879f39826c281e95690f02c7821c4de09afae7",
+      "file": "sam3.pt",
+      "destination": "models/tools/sam3.pt",
+      "gated": true
+    },
+    "sam2": {
+      "url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt",
+      "destination": "models/tools/sam2.1_hiera_large.pt"
+    },
+    "cropformer": {
+      "repo_id": "qqlu1992/Adobe_EntitySeg",
+      "repo_type": "dataset",
+      "revision": "143d5e7e2880dcf3df2df6570984143c2e9a9b45",
+      "file": "CropFormer_model/Entity_Segmentation/CropFormer_hornet_3x/CropFormer_hornet_3x_03823a.pth",
+      "destination": "models/tools/CropFormer_hornet_3x_03823a.pth",
+      "gated": true
+    },
+    "fcclip": {
+      "url": "https://drive.google.com/file/d/1-91PIns86vyNaL3CzMmDD39zKGnPMtvj/view",
+      "source": "https://github.com/bytedance/fc-clip",
+      "variant": "ConvNeXt-Large, COCO",
+      "destination": "models/tools/fcclip_cocopan.pth"
+    },
+    "clip": {
+      "repo_id": "laion/CLIP-convnext_large_d_320.laion2B-s29B-b131K-ft-soup",
+      "revision": "654d0f80ff73c58e7281a3ca7dc425589049e2e1",
+      "file": "open_clip_model.safetensors",
+      "destination": "models/tools/open_clip_model.safetensors"
+    }
+  },
+  "notes": "Repository metadata and included source download references checked. Model binaries were not downloaded or GPU-tested. Except Qwen32B, pinned revisions were resolved at guide creation, not verified as historical cluster snapshots."
+}

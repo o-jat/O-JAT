@@ -1,0 +1,8 @@
+# Install in a separate training environment. Install a CUDA-compatible PyTorch
+# build first; this file deliberately does not select your CUDA version.
+torch>=2.5
+transformers==4.57.1
+accelerate>=1.4,<2
+pillow>=10
+opencv-python-headless>=4.10,<5
+# Optional: install deepspeed separately only when using --deepspeed.

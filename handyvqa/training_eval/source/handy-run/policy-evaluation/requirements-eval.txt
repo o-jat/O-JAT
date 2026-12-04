@@ -1,0 +1,2 @@
+-c requirements.txt
+bert-score==0.3.13

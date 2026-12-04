@@ -1,0 +1,10 @@
+{
+  "vision_preprocessing": "vad",
+  "sample_interval": 10,
+  "max_image_size": 512,
+  "sample_fps": 2.0,
+  "max_frames": 16,
+  "min_pixels": 4096,
+  "max_pixels": 262144,
+  "directory_fps": null
+}

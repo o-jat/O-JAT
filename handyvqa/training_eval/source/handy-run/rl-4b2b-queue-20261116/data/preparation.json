@@ -1,0 +1,15 @@
+{
+  "status": "complete",
+  "subset": "single_answer_only",
+  "dataset_split": "val",
+  "retained_questions": 503,
+  "output_sha256": {
+    "test.jsonl": "fb174a247f629e09ca2f3bec23dc0821743656d88c8b8c0848149b5eacafefcd",
+    "test_prompts.jsonl": "bdab10439c9289c183e0c83fbfaf4f21bcc769c6a8c236eebbaa7f0b7a2eba78",
+    "labels.json": "f7db00430433a6f780a4a9522bfe882a340e7c572ac746d8424d1f8b05217b24"
+  },
+  "source_sha256": "a8b086f986dbbd1b399e5f9c30c55c7847f21ce9766446a1bd2cfd76939a33e2",
+  "held_out_labels": "labels.json is scoring-only; rollout reads test_prompts.jsonl only",
+  "selection_rule": "len(answer_idx) == 1",
+  "parent_preparation": "/work/nvme/bgiv/ziyir2/handy-run/data/policy-validation/preparation.json"
+}

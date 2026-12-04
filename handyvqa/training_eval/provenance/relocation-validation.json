@@ -1,0 +1,9 @@
+{
+  "relocation": "passed",
+  "annotation_checksums": "passed",
+  "media_path_relocation": "passed",
+  "internal_links": 8,
+  "rl_launcher_code_link": "passed",
+  "evaluation_plan_unique_questions": 503,
+  "model_execution": false
+}
