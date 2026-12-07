@@ -337,3 +337,17 @@ cd "$REPO"
 ```
 
 These tests use synthetic inputs and mock APIs. GPU training, CUDA extension builds, full inference, and paid API judging require destination validation. Source notices and licenses remain under `handyvqa/provenance/` and vendored directories. Historical source documents and hashes record the imported versions; `training_eval/SHA256SUMS` checks the current maintained bundle. Follow this root README for current commands.
+
+## Citation
+
+```bibtex
+@misc{long2026ojatobjectcentricreasoningactionobservationjoint,
+      title={O-JAT: Object-centric Reasoning-Action-Observation Joint Agentic Training for Video Understanding},
+      author={Qi Long and Ziyi Rong and Mei Yuan and Yizhou Zhao and Lei Wang and Yang Liu and Min Xu},
+      year={2026},
+      eprint={2612.06478},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.06478},
+}
+```
