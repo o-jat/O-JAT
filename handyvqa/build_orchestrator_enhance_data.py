@@ -4,8 +4,8 @@
 Input: build_input.jsonl emitted by distill_handyvqa.py. Explicit stage paths
 replace the supplied script's machine-specific /u -> /work/nvme path rewriting.
 Tool targets use seeded, task-aware templates or the legacy fixed texts. The final
-target is the actual Stage 3 response. No anomaly/severity labels are fabricated.
-Stage 2 observations omit tracking-frame indices, second timestamps, change
+target is the actual orchestrator response. No anomaly/severity labels are fabricated.
+track observations omit tracking-frame indices, second timestamps, change
 types and local object indices. Source-frame indices and descriptions remain unchanged.
 """
 import argparse
@@ -36,13 +36,13 @@ def load_bundle(row, base):
     if not video.is_file():
         raise ValueError(f"Video does not exist: {video}")
     objects = read(stage_path(row, "obj_path", base))
-    first = read(stage_path(row, "stage1_path", base))
-    second = read(stage_path(row, "stage2_path", base))
+    first = read(stage_path(row, "segment_path", base))
+    second = read(stage_path(row, "track_path", base))
     report = read(stage_path(row, "report_path", base))
     if not isinstance(objects, list) or not objects or any(not isinstance(s, str) or not s.strip() for s in objects):
         raise ValueError("obj.json must contain a nonempty list of object names")
     if first.get("recognized_objects") != objects:
-        raise ValueError("obj.json and Stage 1 disagree")
+        raise ValueError("obj.json and segment disagree")
     validate(first["grounding"], "grounding")
     validate(second["structured_state"], "state")
     final = {key: report[key] for key in ("report", "answer", "confidence")}
@@ -63,21 +63,21 @@ def load_bundle(row, base):
             or first.get("run_signature") != report.get("run_signature")
             or second.get("run_signature") != report.get("run_signature")):
         raise ValueError("The stage files belong to different samples or runs")
-    if (report.get("caption") != first.get("caption")
+    if (report.get("narrate") != first.get("narrate")
             or report.get("grounding") != first["grounding"]
             or report.get("structured_state") != second["structured_state"]
             or report.get("state_changes") != second.get("state_changes")
             or report.get("identified_events") != second.get("identified_events")):
         raise ValueError("The stage files and flat report disagree")
-    if not isinstance(first.get("caption"), str) or not first["caption"].strip():
-        raise ValueError("Stage 1 has no caption")
+    if not isinstance(first.get("narrate"), str) or not first["narrate"].strip():
+        raise ValueError("segment has no narrate")
     if type(first.get("recommended_fps")) is not int or not 2 <= first["recommended_fps"] <= 10:
-        raise ValueError("Stage 1 has an invalid FPS")
+        raise ValueError("segment has an invalid FPS")
     if type(first.get("num_recognition_frames")) is not int or first["num_recognition_frames"] < 1:
-        raise ValueError("Stage 1 has an invalid recognition frame count")
+        raise ValueError("segment has an invalid recognition frame count")
     for key in ("state_changes", "identified_events"):
         if not isinstance(second.get(key), list):
-            raise ValueError(f"Stage 2 has no {key} list")
+            raise ValueError(f"track has no {key} list")
     if loads(unwrap(report["final_response"])) != final:
         raise ValueError("The final VLM response and parsed report disagree")
     if report.get("system") != SYSTEM_PROMPT:
@@ -93,7 +93,7 @@ def load_bundle(row, base):
     return video.resolve(), objects, first, second, report
 
 
-def stage2_observation(second):
+def track_observation(second):
     """Create an export-only view without changing the validated stage records."""
     omitted = {"start_frame", "end_frame", "start_time_seconds", "end_time_seconds",
                "change_type", "object_idx"}
@@ -114,15 +114,15 @@ def make_samples(row, base, *, template_mode="varied", seed=DEFAULT_SEED):
     def tool(reason, name, arguments):
         return f"<think>{reason}</think> <tool>\n{dumps({'name': name, 'arguments': arguments}, indent=2)}\n</tool>"
     targets = [
-        tool(reasons[0], "recog",
+        tool(reasons[0], "segment",
              {"num_scan_frames": first["num_recognition_frames"]}),
-        tool(reasons[1], "caption", {"objects": objects}),
+        tool(reasons[1], "narrate", {"objects": objects}),
         tool(reasons[2], "track",
              {"fps": first["recommended_fps"]}),
         report["final_response"],
     ]
-    observations = [objects, {"caption": first["caption"], "grounding": first["grounding"]},
-                    stage2_observation(second)]
+    observations = [objects, {"narrate": first["narrate"], "grounding": first["grounding"]},
+                    track_observation(second)]
     history, samples = [], []
     for index, output in enumerate(targets):
         sample = {"system": SYSTEM_PROMPT, "instruction": instruction(row), "input": str(video),

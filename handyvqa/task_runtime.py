@@ -37,7 +37,7 @@ def ask(prompt, images=(), *, client=None, model=None, content=None, private=Fal
     context = read(os.environ["OVAD_TASK_CONTEXT"])
     row = context["row"]
     model = model or os.environ["OVAD_VLM_MODEL"]
-    stage = os.environ.get("OVAD_TASK_STAGE", "stage1")
+    stage = os.environ.get("OVAD_TASK_STAGE", "segment")
     user_text = EVIDENCE_RULES + "\n" + dumps({"question": row["question"], "options": row["options"]})
     user_text += "\n" + prompt
     user_text += ("\nGive a short evidence summary inside <think>. Put the requested result inside <answer>. "
@@ -49,7 +49,7 @@ def ask(prompt, images=(), *, client=None, model=None, content=None, private=Fal
     if context.get("evaluation"):
         if set(row) != {"question_id", "question", "options"} or private or context.get("label_hint_all_stages"):
             raise ValueError("Evaluation workers require a label-blind context")
-    elif private or stage == "stage2" or context.get("label_hint_all_stages", False):
+    elif private or stage == "track" or context.get("label_hint_all_stages", False):
         private_text = PRIVATE_RULES + "\n" + dumps({"accepted_indices": row["answer_idx"],
             "accepted_options": [row["options"][i] for i in row["answer_idx"]]})
         blocks.append({"type": "text", "text": private_text})

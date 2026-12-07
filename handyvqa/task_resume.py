@@ -131,10 +131,10 @@ def resume_tracking(root, cfg, output, qid, first, model, *, checkpoint=None, sa
         result = subprocess.run(command, cwd=str(root), check=False,
                                 env=stage_environment(cfg, 'tracking'))
         if result.returncode:
-            raise ValueError("Stage 2 semantic analysis failed. Native predictions remain available for resume")
+            raise ValueError("track semantic analysis failed. Native predictions remain available for resume")
         complete = tracking_checkpoint(output, qid, first, model, sampling=sampling)
         if complete is None or not complete["complete"]:
-            raise ValueError("Stage 2 semantic analysis did not produce every expected instance")
+            raise ValueError("track semantic analysis did not produce every expected instance")
         return complete["directory"]
-    print(f"[Resume] {qid}: reuse completed Stage 2 semantic predictions.", flush=True)
+    print(f"[Resume] {qid}: reuse completed track semantic predictions.", flush=True)
     return checkpoint["directory"]

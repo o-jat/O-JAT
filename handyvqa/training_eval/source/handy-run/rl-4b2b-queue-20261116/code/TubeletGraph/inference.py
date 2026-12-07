@@ -7,14 +7,14 @@ Architecture
 Each sample is processed through an agentic loop (max 5 turns):
   1. The VLM receives only the raw video frames + the anomaly-detection question.
   2. The VLM may call tools via <tool>…</tool> blocks:
-       - recog  → Stage 1 object grounding (vlm_mask_grounded_org.py + SAM3)
-       - caption → generate_caption_and_fps()
-       - track  → Stage 2 TubeletGraph (quick_run.py)
+       - segment  → segment object grounding (vlm_mask_grounded_org.py + SAM3)
+       - narrate → generate_narrate_and_fps()
+       - track  → track TubeletGraph (quick_run.py)
   3. Each tool result is appended to the conversation as
        {"role": "user", "content": [{"type":"text","text":"<information>…</information>"}]}
      so the next turn sees the full accumulated context.
   4. When the VLM emits <answer>…</answer> (or the turn limit is hit)
-     the JSON payload is parsed and written to NVMe stage3.
+     the JSON payload is parsed and written to NVMe orchestrator.
   5. Local scratch (tmp frames, _custom_dataset, _pred_out) is cleaned
      after every sample, successful or not.
 
@@ -30,9 +30,9 @@ Parallelism:
   use of the same model weights from multiple threads.
 
 NVMe layout (mirrors pipe_IPAD.py conventions):
-  Stage 1  →  /work/nvme/bgiv/qilong/stage1/IPAD/…/<stem>_mask/
-  Stage 2  →  /work/nvme/bgiv/qilong/stage2/IPAD/…/<stem>/
-  Stage 3  →  /work/nvme/bgiv/qilong/stage3/IPAD/…/<stem>_report.json
+  segment  →  /work/nvme/bgiv/qilong/segment/IPAD/…/<stem>_mask/
+  track  →  /work/nvme/bgiv/qilong/track/IPAD/…/<stem>/
+  orchestrator  →  /work/nvme/bgiv/qilong/orchestrator/IPAD/…/<stem>_report.json
   Messages →  /work/nvme/bgiv/qilong/chat_log/IPAD/…/<stem>.json
 
 Usage:
@@ -102,9 +102,9 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # NVMe storage roots  — keep in sync with pipe_IPAD.py
 # ---------------------------------------------------------------------------
-STAGE1_ROOT   = Path("/work/nvme/bgiv/qilong/stage1")
-STAGE2_ROOT   = Path("/work/nvme/bgiv/qilong/stage2")
-STAGE3_ROOT   = Path("/work/nvme/bgiv/qilong/stage3")
+SEGMENT_ROOT   = Path("/work/nvme/bgiv/qilong/segment")
+TRACK_ROOT   = Path("/work/nvme/bgiv/qilong/track")
+ORCHESTRATOR_ROOT   = Path("/work/nvme/bgiv/qilong/orchestrator")
 CHAT_LOG_ROOT = Path("/work/nvme/bgiv/qilong/chat_log")
 
 # Maximum frames sent to VLM for the initial video question
@@ -115,13 +115,13 @@ MAX_VISION_FRAMES = 8
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT = """Answer the given question. 
 You must conduct reasoning inside <think> and </think> first every time given chat history. 
-After reasoning, if you find you lack some knowledge, you can call a tool from [recog, caption, track] by <tool> query </tool> and it will return the information between <information> and </information>. 
+After reasoning, if you find you lack some knowledge, you can call a tool from [segment, narrate, track] by <tool> query </tool> and it will return the information between <information> and </information>.
 You can use tools as many times as your want. If you find no further external knowledge needed, you can provide the answer inside <answer> and </answer> after another thinking.
 
 
 The tools you can use are:
 {
-    "name": "recog",
+    "name": "segment",
     "description": "Use this tool to identify objects of interest in the video.",
     "arguments": {
         "type": "object",
@@ -135,7 +135,7 @@ The tools you can use are:
     }
 }
 {
-    "name": "caption",
+    "name": "narrate",
     "description": "Use this tool to get rough scene description.",
     "arguments": {
         "type": "object",
@@ -164,10 +164,10 @@ The tools you can use are:
 }
 
 
-For example, if you want to follow a pipeline of object recognition, captioning, and tracking, you can use the following tool:
+For example, if you want to follow a pipeline of object recognition, narration, and tracking, you can use the following tool:
 <tool>
 {
-    "name": "recog",
+    "name": "segment",
     "arguments": {
         "num_scan_frames": 5
     }
@@ -176,7 +176,7 @@ For example, if you want to follow a pipeline of object recognition, captioning,
 
 <tool>
 {
-    "name": "caption",
+    "name": "narrate",
     "arguments": {
         "objects": ["robotic gripper", "ball"]
     }
@@ -295,17 +295,17 @@ def _nvme_rel(seq_dir: str, vqa_metadata: Dict) -> Tuple[Path, str]:
 
 def _mask_nvme_dir(seq_dir: str, vqa_metadata: Dict) -> Path:
     parent, stem = _nvme_rel(seq_dir, vqa_metadata)
-    return STAGE1_ROOT / parent / f"{stem}_mask"
+    return SEGMENT_ROOT / parent / f"{stem}_mask"
 
 
 def _pred_nvme_dir(seq_dir: str, vqa_metadata: Dict) -> Path:
     parent, stem = _nvme_rel(seq_dir, vqa_metadata)
-    return STAGE2_ROOT / parent / stem
+    return TRACK_ROOT / parent / stem
 
 
 def _report_nvme_path(seq_dir: str, vqa_metadata: Dict) -> Path:
     parent, stem = _nvme_rel(seq_dir, vqa_metadata)
-    return STAGE3_ROOT / parent / f"{stem}_report.json"
+    return ORCHESTRATOR_ROOT / parent / f"{stem}_report.json"
 
 
 def _chat_log_path(seq_dir: str, vqa_metadata: Dict) -> Path:
@@ -376,7 +376,7 @@ class ModelRegistry:
         self.tool_vlm_model:      Optional[Any] = None
         self.tool_vlm_processor:  Optional[Any] = None
         self.sam3_segmenter:      Optional[Any] = None
-        self._stage1_mod:         Optional[Any] = None
+        self._segment_mod:         Optional[Any] = None
 
         self.main_vlm_lock = threading.Lock()
         self.tool_vlm_lock = threading.Lock()
@@ -408,7 +408,7 @@ class ModelRegistry:
         pass
 
     def load_sam3(self, vlm_mask_script: str, verbose: bool = False):
-        """Load SAM3 via the stage1 module."""
+        """Load SAM3 via the segment module."""
         logger.info("Loading SAM3 …")
         annotate_dir = str(Path(vlm_mask_script).parent)
         if annotate_dir not in sys.path:
@@ -418,7 +418,7 @@ class ModelRegistry:
         )
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        self._stage1_mod = mod
+        self._segment_mod = mod
 
         if hasattr(mod, "SAM3Segmenter"):
             with suppress_output(verbose):
@@ -438,10 +438,10 @@ _REGISTRY: Optional[ModelRegistry] = None
 
 class ToolBackend:
     """
-    Executes the three VAD tools (recog / caption / track) for one IPAD sample.
+    Executes the three VAD tools (segment / narrate / track) for one IPAD sample.
 
     Uses models from the global ModelRegistry (already loaded on their
-    respective GPUs).  All Stage-1/2 artefacts land in local /tmp scratch.
+    respective GPUs).  All segment/2 artefacts land in local /tmp scratch.
     """
 
     def __init__(
@@ -467,7 +467,7 @@ class ToolBackend:
         self.mask_path:        str            = ""
         self.mask_frame_id:    int            = 0
         self.detected_objects: List[str]      = []
-        self.caption:          str            = ""
+        self.narrate:          str            = ""
         self.dynamic_fps:      Optional[int]  = None
         self.pred_name:        str            = ""
         self.src_pred_path:    str            = ""
@@ -484,8 +484,8 @@ class ToolBackend:
         return _REGISTRY
 
     @property
-    def _stage1_mod(self):
-        return self._reg._stage1_mod
+    def _segment_mod(self):
+        return self._reg._segment_mod
 
     # ------------------------------------------------------------------
     # Sample initialisation
@@ -503,7 +503,7 @@ class ToolBackend:
         self.mask_path        = ""
         self.mask_frame_id    = 0
         self.detected_objects = []
-        self.caption          = ""
+        self.narrate          = ""
         self.dynamic_fps      = None
         self.pred_name        = ""
         self.src_pred_path    = ""
@@ -534,12 +534,12 @@ class ToolBackend:
             logger.info(f"[prepare_sample] Linked {len(frame_files)} frames → {local_dir}")
 
     # ------------------------------------------------------------------
-    # Tool: recog
+    # Tool: segment
     # ------------------------------------------------------------------
 
     def tool_recog(self, num_scan_frames: int = 5) -> str:
         """
-        Runs Stage 1 object detection via vlm_mask_grounded_org.py + SAM3.
+        Runs segment object detection via vlm_mask_grounded_org.py + SAM3.
         The tool VLM (on TOOL_VLM_DEVICE) is used for object detection;
         SAM3 (on SAM_DEVICE) is used for segmentation.
         Returns a JSON list of detected object strings.
@@ -548,9 +548,9 @@ class ToolBackend:
             return json.dumps({"error": "prepare_sample() not called."})
 
         try:
-            mod = self._stage1_mod
+            mod = self._segment_mod
             if mod is None:
-                return json.dumps({"error": "stage1 module not loaded."})
+                return json.dumps({"error": "segment module not loaded."})
 
             input_proc = mod.InputProcessor(self.local_frames_dir, None, frame_index=0)
             first_frame_path, _ = input_proc.process()
@@ -584,10 +584,10 @@ class ToolBackend:
 
             if not np.any(mask > 0):
                 if self.verbose:
-                    logger.warning("[recog] SAM3 returned empty mask.")
+                    logger.warning("[segment] SAM3 returned empty mask.")
                 return json.dumps(objects)
 
-            # Write mask to NVMe stage1
+            # Write mask to NVMe segment
             nvme_mask_dir = _mask_nvme_dir(self.seq_dir, {})
             nvme_mask_dir.mkdir(parents=True, exist_ok=True)
             mask_path = nvme_mask_dir / "0000000.png"
@@ -603,7 +603,7 @@ class ToolBackend:
             self.mask_path = str(mask_path)
 
             if self.verbose:
-                logger.info(f"[recog] Objects: {objects}")
+                logger.info(f"[segment] Objects: {objects}")
 
             return json.dumps(objects)
 
@@ -613,20 +613,20 @@ class ToolBackend:
             return json.dumps({"error": str(e)})
 
     # ------------------------------------------------------------------
-    # Tool: caption
+    # Tool: narrate
     # ------------------------------------------------------------------
 
-    def tool_caption(self, objects: List[str]) -> str:
+    def tool_narrate(self, objects: List[str]) -> str:
         """
-        Generates a temporal caption + recommended FPS using the tool VLM.
-        Returns a plain-text caption string.
+        Generates a temporal narrate + recommended FPS using the tool VLM.
+        Returns a plain-text narrate string.
         """
         if not objects:
             objects = self.detected_objects or ["the objects in the scene"]
 
         pipe_path = str(self.base_dir / "pipe_IPAD_gen.py")
         if not osp.isfile(pipe_path):
-            return "Caption generation unavailable: pipe_IPAD_gen.py not found."
+            return "Narrate generation unavailable: pipe_IPAD_gen.py not found."
 
         spec = importlib.util.spec_from_file_location("pipe_IPAD", pipe_path)
         mod  = importlib.util.module_from_spec(spec)
@@ -643,15 +643,15 @@ class ToolBackend:
             gen_kwargs["vlm_model"]     = "qwen"
 
         with self._reg.tool_vlm_lock:
-            caption, dynamic_fps = mod.generate_caption_and_fps(**gen_kwargs)
+            narrate, dynamic_fps = mod.generate_narrate_and_fps(**gen_kwargs)
 
-        self.caption     = caption
+        self.narrate     = narrate
         self.dynamic_fps = dynamic_fps
 
         if self.verbose:
-            logger.info(f"[caption] FPS={dynamic_fps}  caption[:100]='{caption[:100]}'")
+            logger.info(f"[narrate] FPS={dynamic_fps}  narrate[:100]='{narrate[:100]}'")
 
-        return caption if caption else "No caption generated."
+        return narrate if narrate else "No narrate generated."
 
     # ------------------------------------------------------------------
     # Tool: track
@@ -659,7 +659,7 @@ class ToolBackend:
 
     def tool_track(self, fps: int = 3) -> str:
         """
-        Runs Stage 2 TubeletGraph tracking via quick_run.py (subprocess).
+        Runs track TubeletGraph tracking via quick_run.py (subprocess).
         The subprocess inherits the GPU environment; quick_run.py uses its
         own VLM / config and does not share our loaded models.
 
@@ -669,7 +669,7 @@ class ToolBackend:
         if not self.local_frames_dir:
             return "Error: prepare_sample() not called."
         if not self.mask_path:
-            return "Error: run recog first to obtain a segmentation mask."
+            return "Error: run segment first to obtain a segmentation mask."
 
         effective_fps = fps
         if self.dynamic_fps is not None:
@@ -701,7 +701,7 @@ class ToolBackend:
         if result.returncode != 0:
             return f"Error: quick_run.py exited with code {result.returncode}."
 
-        # Copy prediction to NVMe stage2
+        # Copy prediction to NVMe track
         dst_pred = _pred_nvme_dir(self.seq_dir, {})
         if osp.exists(self.src_pred_path):
             dst_pred.parent.mkdir(parents=True, exist_ok=True)
@@ -954,18 +954,18 @@ class AgenticVAD:
 
     @staticmethod
     def _dispatch_tool(tool_backend: "ToolBackend", tool_name: str, arguments: Dict) -> str:
-        if tool_name == "recog":
+        if tool_name == "segment":
             return tool_backend.tool_recog(
                 num_scan_frames=int(arguments.get("num_scan_frames", 5))
             )
-        elif tool_name == "caption":
+        elif tool_name == "narrate":
             objects = arguments.get("objects", [])
             if isinstance(objects, str):
                 try:
                     objects = json.loads(objects)
                 except json.JSONDecodeError:
                     objects = [objects]
-            return tool_backend.tool_caption(objects=objects)
+            return tool_backend.tool_narrate(objects=objects)
         elif tool_name == "track":
             return tool_backend.tool_track(fps=int(arguments.get("fps", 3)))
         else:
@@ -1126,7 +1126,7 @@ class AgenticVAD:
                 "summary":          "Inference did not converge within the turn limit.",
             }
 
-        # ── Persist Stage-3 report ─────────────────────────────────────────
+        # ── Persist orchestrator report ─────────────────────────────────────────
         report_path = _report_nvme_path(seq_dir, vqa_entry)
         report_path.parent.mkdir(parents=True, exist_ok=True)
         full_report = {
@@ -1248,7 +1248,7 @@ def main():
     tool_model_id = args.tool_model_id or args.model_id
 
     # ── Create NVMe roots ──────────────────────────────────────────────────
-    for root in (STAGE1_ROOT, STAGE2_ROOT, STAGE3_ROOT, CHAT_LOG_ROOT):
+    for root in (SEGMENT_ROOT, TRACK_ROOT, ORCHESTRATOR_ROOT, CHAT_LOG_ROOT):
         root.mkdir(parents=True, exist_ok=True)
 
     # ── Load all models once (main thread, before any workers start) ───────

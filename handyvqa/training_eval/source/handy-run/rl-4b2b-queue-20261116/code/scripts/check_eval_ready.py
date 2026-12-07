@@ -45,9 +45,9 @@ def main():
                         and report.get('evaluation_may_continue') is True and bool(report.get('error')))
     if report.get('simulation_only') or report['signature'] != current or (not report['passed'] and not response_failure):
         raise ValueError('Missing, failed or stale GPU tool smoke evidence')
-    if not response_failure and set(report.get('tools', {})) != {'recog', 'caption', 'track'}:
+    if not response_failure and set(report.get('tools', {})) != {'segment', 'narrate', 'track'}:
         raise ValueError('GPU smoke did not exercise all tools')
-    if not response_failure and report.get('stage2_visual_verified') is not True:
+    if not response_failure and report.get('track_visual_verified') is not True:
         raise ValueError('GPU smoke did not verify the stage-2 visual/native-format interface')
     if not response_failure and report.get('structured_state_bridge_verified') is not True:
         raise ValueError('GPU smoke did not verify visual structured-state construction and training summary conversion')
@@ -78,7 +78,7 @@ def main():
                       gpu_execution_verified=clean_execution,
                       policy_steps_with_parse_failures=policy_parse_failures,
                       tool_smoke_error=report.get('error'), policy_error=record.get('error'),
-                      stage2_visual_verified=report.get('stage2_visual_verified', False),
+                      track_visual_verified=report.get('track_visual_verified', False),
                       structured_state_bridge_verified=report.get('structured_state_bridge_verified', False),
                       policy_questions=1, tools_verified=list(report['tools']),
                       policy_elapsed_seconds=record['elapsed_seconds'],

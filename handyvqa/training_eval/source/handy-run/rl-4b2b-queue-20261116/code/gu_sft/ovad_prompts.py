@@ -57,12 +57,12 @@ def instruction(row):
     return REPORT + json.dumps({"question": row["question"], "options": row["options"]})
 
 
-def caption_prompt(n_frames, objects):
+def narrate_prompt(n_frames, objects):
     return f"""Describe these {n_frames} sampled frames in chronological order.
 Detected objects (unverified reference): {objects}.
 Focus on question-relevant entities and interactions. Do not invent intermediate
 events or select an option. Use the native response format:
-<CAPTION>visible chronological description</CAPTION>
+<NARRATE>visible chronological description</NARRATE>
 <FPS>recommended integer FPS from 2 to 10</FPS>"""
 
 

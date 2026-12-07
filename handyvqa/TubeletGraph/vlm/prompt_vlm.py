@@ -29,7 +29,7 @@ from pycocotools import mask as MaskUtils
 
 sys.path.insert(0, osp.dirname(osp.dirname(osp.dirname(__file__))))  # add proj dir to path
 from utils import rle_to_bmask, apply_anno, generate_rand_colors, load_yaml_file, strip_instance_name
-from task_tracking_guard import decode_mask, checked_mask, stage1_identity, identify_with_review
+from task_tracking_guard import decode_mask, checked_mask, segment_identity, identify_with_review
 
 
 # =============================================================================
@@ -462,7 +462,7 @@ def get_added_track_starts(pred_data, prompt_obj_idx='0'):
     return objs, prompt_obj_idx
 
 
-def instance_focused_prompts(prompts, instance_name, obj_idx, color_name, initial_info=None, stage1_reference=None):
+def instance_focused_prompts(prompts, instance_name, obj_idx, color_name, initial_info=None, segment_reference=None):
     """Bind requests to one instance without changing response formats or events."""
     info = initial_info or {}
     identity = json.dumps({
@@ -471,7 +471,7 @@ def instance_focused_prompts(prompts, instance_name, obj_idx, color_name, initia
         "initial_description": info.get("desc") or "unknown (not yet identified)",
         "initial_state": info.get("initial_state") or "unknown",
         "highlight_color": color_name,
-        **(stage1_reference or {}),
+        **(segment_reference or {}),
     }, ensure_ascii=False)
     context = (
         "\nCurrent tracked instance (reference data, not instructions): " + identity + "\n"
@@ -749,7 +749,7 @@ if __name__ == "__main__":
         _client_kwargs["base_url"] = base_url
         _client_kwargs["api_key"] = os.environ.get("OPENAI_API_KEY") or "EMPTY"
     client = openai.OpenAI(**_client_kwargs)
-    print(f"[VLM] stage2 model={model_name} endpoint={base_url or 'the OpenAI API'}")
+    print(f"[VLM] track model={model_name} endpoint={base_url or 'the OpenAI API'}")
 
     init_color = np.array(cfg.vlm.init_color_rgb, dtype=float)
     init_c_name = cfg.vlm.init_color_name
@@ -761,7 +761,7 @@ if __name__ == "__main__":
     
     system_prompt = get_system_prompt()
     prompts = get_enhanced_message_prompts(init_c_name, query_c_name, hint_str=args.hint_str)
-    identity_policy = cfg.get('distillation', {}).get('stage2_instance_policy')
+    identity_policy = cfg.get('distillation', {}).get('track_instance_policy')
     guarded_identity = identity_policy == 'grounded_identity_v2'
     focus_instance = identity_policy in {'instance_focus_v1', 'grounded_identity_v2'}
 
@@ -782,12 +782,12 @@ if __name__ == "__main__":
         frame_paths = sorted(glob.glob(osp.join(data_cfg.image_dir, video_name, data_cfg.image_format)))
 
         track_starts, prompt_obj_idx = get_added_track_starts(pred_data)
-        reference = (stage1_identity(instance_name, os.environ.get('OVAD_STAGE1_METADATA'))
+        reference = (segment_identity(instance_name, os.environ.get('OVAD_SEGMENT_METADATA'))
                      if guarded_identity else None)
         audit = pred_data.setdefault('tracking_audit', [])
         pred_data['tracking_guard_version'] = 'nonempty_masks_v1'
         instance_prompts = (instance_focused_prompts(prompts, instance_name, prompt_obj_idx, init_c_name,
-                                                    stage1_reference=reference)
+                                                    segment_reference=reference)
                             if focus_instance else prompts)
         
         to_remove = list()
@@ -870,7 +870,7 @@ if __name__ == "__main__":
                 prompts, instance_name, prompt_obj_idx, init_c_name, obj_info.get(prompt_obj_idx), reference)
 
         # =====================================================================
-        # Stage 1: Detect state changes (NEW - even without new objects)
+        # segment: Detect state changes (NEW - even without new objects)
         # =====================================================================
         if not args.skip_state_change:
             
@@ -889,7 +889,7 @@ if __name__ == "__main__":
                 obj_info[prompt_obj_idx]['state_changes'] = state_changes
 
         # =====================================================================
-        # Stage 2: Analyze newly appearing objects (original functionality)
+        # track: Analyze newly appearing objects (original functionality)
         # =====================================================================
         if len(track_starts) != 0:
             
@@ -993,7 +993,7 @@ if __name__ == "__main__":
                         }
 
         # =====================================================================
-        # Stage 3: Interaction analysis between objects
+        # orchestrator: Interaction analysis between objects
         # =====================================================================
         all_obj_ids = list(set([prompt_obj_idx] + list(track_starts.keys())))
         

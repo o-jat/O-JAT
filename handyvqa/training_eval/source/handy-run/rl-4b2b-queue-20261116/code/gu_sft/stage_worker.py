@@ -46,7 +46,7 @@ def run_batch(items, *, operations=None, singleton=None):
     current_model = None
     singleton.release()
     try:
-        for stage, model_key in [('stage2', 'stage2_model'), ('stage3', 'qwen_model')]:
+        for stage, model_key in [('track', 'track_model'), ('orchestrator', 'qwen_model')]:
             model = config[model_key]
             if current_model is not None and Path(current_model).resolve() != Path(model).resolve():
                 singleton.release()
@@ -69,12 +69,12 @@ def run_batch(items, *, operations=None, singleton=None):
                             raise StageTimeout()
                         signal.signal(signal.SIGALRM, expired)
                         signal.setitimer(signal.ITIMER_REAL, remaining)
-                        if stage == 'stage2':
-                            result['native'] = operations.stage2_native(
+                        if stage == 'track':
+                            result['native'] = operations.track_native(
                                 context['config'], context['state'], context['audit_path'])
                             result['status'] = 'native_complete'
                         else:
-                            observation = operations.stage3_observation(**context, native=result.pop('native'))
+                            observation = operations.orchestrator_observation(**context, native=result.pop('native'))
                             result.update(status='complete', observation=observation)
                     except StageTimeout:
                         result.update(status='failed', error='Active stage execution budget exceeded',

@@ -27,5 +27,21 @@
     "virtual environments",
     "compiled CUDA extensions",
     "results and live state"
-  ]
+  ],
+  "historical_validation_note": "The original fields above describe the imported transfer. Current maintained-source checks follow.",
+  "maintained_validation": {
+    "date": "2026-12-07",
+    "handyvqa_tests_run": 260,
+    "handyvqa_tests_skipped": 17,
+    "handyvqa_test_failures": 0,
+    "campaign_cpu_tests_passed": 30,
+    "modified_python_syntax_files": 133,
+    "relocated_training_rows_audited": 3000,
+    "relocated_training_questions_audited": 750,
+    "quick_evaluation_plan_questions": 1,
+    "full_evaluation_plan_questions": 503,
+    "annotation_checksums": "passed",
+    "gpu_execution_performed": false,
+    "paid_api_calls_performed": false
+  }
 }

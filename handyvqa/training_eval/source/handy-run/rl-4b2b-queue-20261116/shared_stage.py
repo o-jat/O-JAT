@@ -69,7 +69,7 @@ class SharedStageManager:
         self.requests=self.root/'requests';self.requests.mkdir(exist_ok=True)
         self.ready=self.root/'current.ready.json';self.config=self.root/'config.json'
         self.child=None;self.model=None;self.lease=None;self.stopping=threading.Event()
-        self.group=runtime.profile['general'];self.allowed={str(Path(runtime.tools[k]).resolve()) for k in ('qwen_model','stage2_model')}
+        self.group=runtime.profile['general'];self.allowed={str(Path(runtime.tools[k]).resolve()) for k in ('qwen_model','track_model')}
         self.identity=proc_identity(os.getpid())
         atomic(self.config,dict(job=os.environ['SLURM_JOB_ID'],node=socket.gethostname().split('.')[0],
             owner=self.identity,gpus=self.group['gpus'],models=sorted(self.allowed),

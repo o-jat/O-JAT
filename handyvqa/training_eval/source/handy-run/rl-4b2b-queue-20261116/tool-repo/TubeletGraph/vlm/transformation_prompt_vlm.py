@@ -193,7 +193,7 @@ if __name__ == "__main__":
         if len(track_starts) == 0:
             html_writer.add_text("No additional objects to track.")
         else:
-            ## Stage 1: recognizing the object in the first frame
+            ## segment: recognizing the object in the first frame
             init_img = imageio.imread(frame_paths[0])
             init_img_mask = get_masked_image(init_img, pred_data['prediction']['0'][prompt_obj_idx], init_color)
 
@@ -212,11 +212,11 @@ if __name__ == "__main__":
             rsp = get_model_response(response, html_writer=html_writer)
             obj_info[prompt_obj_idx] = {'desc': rsp}
 
-            ### Stage 2: Go through each object
+            ### track: Go through each object
             memory_responses = list()
             for obj_idx, first_obj_frame in track_starts.items():
 
-                ## Stage 2.1: Figure out if this frame is good to analyze
+                ## track.1: Figure out if this frame is good to analyze
                 for i in range(10):
                     obj_start_frame = int(first_obj_frame) + i
                     if obj_start_frame >= len(frame_paths):
@@ -243,7 +243,7 @@ if __name__ == "__main__":
                     if yes_no_cleanup(rsp) == 'yes':
                         break
 
-                ## Stage 2.2: Figure out the two objects appears to originate from the same object - skipped
+                ## track.2: Figure out the two objects appears to originate from the same object - skipped
                 # late_img_cls = late_img.copy()
                 # late_img_cls[rle_to_bmask(init_maks_union)] = 255
                 # late_img_mask_cls = get_masked_image(late_img_cls, new_track_mask, init_color)
@@ -266,7 +266,7 @@ if __name__ == "__main__":
                 #     to_remove.append(obj_idx)
                 #     continue
                 
-                ## Stage 2.3: Get the object part name and action
+                ## track.3: Get the object part name and action
 
                 contents = [
                     prompt_messages_action[0],

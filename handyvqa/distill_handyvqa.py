@@ -156,7 +156,7 @@ def select_output(cfg, requested, model, endpoint):
 
 def make_pipeline(cfg, output, config_path, work, verbose):
     import pipeline as native
-    native.STAGE1_ROOT, native.STAGE2_ROOT, native.STAGE3_ROOT = [output / f"stage{i}" for i in (1, 2, 3)]
+    native.SEGMENT_ROOT, native.TRACK_ROOT, native.ORCHESTRATOR_ROOT = [output / name for name in ("segment", "track", "orchestrator")]
 
     class Adapter(native.DatasetAdapter):
         name = "handyvqa"
@@ -200,11 +200,11 @@ def collect_tracking(directory, sampling=None):
     quality = []
     paths = sorted(Path(directory).glob("*.json"))
     if not paths:
-        raise ValueError("Native Stage 2 produced no prediction JSON files")
+        raise ValueError("Native track produced no prediction JSON files")
     for path in paths:
         data = read(path)
         if not data.get("obj_info") or "state_change_events" not in data:
-            raise ValueError(f"Native Stage 2 did not complete semantic analysis: {path.name}")
+            raise ValueError(f"Native track did not complete semantic analysis: {path.name}")
         info_by_id = {key: add_source_times(public(info), sampling) for key, info in data["obj_info"].items()}
         for info in info_by_id.values():
             if "state_changes" in info:
@@ -225,7 +225,7 @@ def collect_tracking(directory, sampling=None):
                 skips.append(item)
             quality.append({'instance': path.stem, 'skipped_observations': skips,
                             'identities': [{key: info.get(key) for key in
-                                ('stage1_mask_id', 'stage1_entity', 'desc', 'identity_status', 'evidence_status')}
+                                ('segment_mask_id', 'segment_entity', 'desc', 'identity_status', 'evidence_status')}
                                 for info in info_by_id.values()]})
     result = {"objects": objects, "state_changes": changes, "identified_events": events}
     if quality:
@@ -235,24 +235,24 @@ def collect_tracking(directory, sampling=None):
 
 def grounding_scan_settings(cfg):
     settings = cfg['distillation']
-    enabled = settings.get('stage1_scan_policy') == 'missing_targets_v1'
-    initial = settings.get('stage1_initial_scan_frames', 5)
-    extra = settings.get('stage1_additional_scan_frames', 5) if enabled else 0
+    enabled = settings.get('segment_scan_policy') == 'missing_targets_v1'
+    initial = settings.get('segment_initial_scan_frames', 5)
+    extra = settings.get('segment_additional_scan_frames', 5) if enabled else 0
     if type(initial) is not int or initial < 1 or type(extra) is not int or extra < 0:
-        raise ValueError('Stage 1 scan counts require positive initial and nonnegative additional integers')
+        raise ValueError('segment scan counts require positive initial and nonnegative additional integers')
     return initial, extra
 
 
-def select_grounding(row, frames, objects, caption, *, attempt=0):
+def select_grounding(row, frames, objects, narrate, *, attempt=0):
     """Check more frames before declaring that no relevant target is visible."""
-    from pipeline import _select_caption_frames
-    evidence = {"recognized_objects": objects, "caption": caption}
-    images = _select_caption_frames(frames, max_frames=24 if attempt else 8)
+    from pipeline import _select_narrate_frames
+    evidence = {"recognized_objects": objects, "narrate": narrate}
+    images = _select_narrate_frames(frames, max_frames=24 if attempt else 8)
     result = stage_answer(prompts.GROUNDING, "grounding", row, images, evidence)
     if not result["question_relevant_entities"]:
-        images = _select_caption_frames(frames, max_frames=32)
+        images = _select_narrate_frames(frames, max_frames=32)
         instruction = (prompts.GROUNDING + "\nCheck these more densely sampled frames independently. "
-                       "Earlier recognition and caption may omit brief events. "
+                       "Earlier recognition and narrate may omit brief events. "
                        "Select only visibly supported objects. Keep an empty list if none are visible.")
         result = stage_answer(instruction, "grounding", row, images,
                               {"previous_grounding": result}, name="grounding_recheck")
@@ -272,15 +272,15 @@ def distill_one(pipeline, row, cfg, output, signature):
     import pipeline as native
     limit = retry_limit(cfg)
     output = Path(output)
-    roots = {f"STAGE{i}_ROOT": getattr(native, f"STAGE{i}_ROOT", None) for i in (1, 2, 3)}
+    roots = {f"{name.upper()}_ROOT": getattr(native, f"{name.upper()}_ROOT", None) for name in ("segment", "track", "orchestrator")}
     attempts = []
     execution_failures = []
     try:
         for attempt in range(limit + 1):
             attempt_output = output if attempt == 0 else output / "corrective_retries" / row["question_id"] / f"attempt_{attempt}"
             reuse_entry = attempts[0]["entry"] if attempt == 1 and attempts[0]["judge"]["score"] > REPORT_REUSE_THRESHOLD else None
-            for i in (1, 2, 3):
-                setattr(native, f"STAGE{i}_ROOT", attempt_output / f"stage{i}")
+            for name in ("segment", "track", "orchestrator"):
+                setattr(native, f"{name.upper()}_ROOT", attempt_output / name)
             active_pipeline = pipeline
             if attempt:
                 config_path, work = runtime_config(cfg, attempt_output)
@@ -288,7 +288,7 @@ def distill_one(pipeline, row, cfg, output, signature):
                                                 getattr(pipeline, "verbose", False))
                 # Share loaded weights, not image features or output files. Native
                 # segmentation still processes every image again in the new run.
-                for name in ("_stage1_mod", "_sam3_segmenter"):
+                for name in ("_segment_mod", "_sam3_segmenter"):
                     if hasattr(pipeline, name):
                         setattr(active_pipeline, name, getattr(pipeline, name))
             try:
@@ -305,7 +305,7 @@ def distill_one(pipeline, row, cfg, output, signature):
                 selected = max(attempts, key=lambda item: item["judge"]["score"])
                 selected_entry = {**selected["entry"], "judge_score": selected["judge"]["score"]}
                 if attempt == limit:
-                    selected_entry["skip_reason"] = "corrective_stage1_failed_after_retry_budget"
+                    selected_entry["skip_reason"] = "corrective_segment_failed_after_retry_budget"
                 write(output / "samples" / row["question_id"] / "corrective_summary.json",
                       {"question_id": row["question_id"], "max_corrective_retries": limit,
                        "attempts": attempts, "execution_failures": execution_failures,
@@ -317,7 +317,7 @@ def distill_one(pipeline, row, cfg, output, signature):
                 continue
             finally:
                 if active_pipeline is not pipeline:
-                    for name in ("_stage1_mod", "_sam3_segmenter"):
+                    for name in ("_segment_mod", "_sam3_segmenter"):
                         if hasattr(active_pipeline, name):
                             setattr(pipeline, name, getattr(active_pipeline, name))
             report = read(entry["report_path"])
@@ -333,7 +333,7 @@ def distill_one(pipeline, row, cfg, output, signature):
                     write(selected_path, selected_report)
                 entry = {**entry, "report_path": str(selected_path), "status": "accepted"}
             if correct:
-                from build_sft_data import load_bundle
+                from build_orchestrator_enhance_data import load_bundle
                 load_bundle(entry, output)
             attempts.append({"attempt_index": attempt, "status": entry["status"],
                              "answer": report["answer"], "confidence": report["confidence"],
@@ -351,7 +351,7 @@ def distill_one(pipeline, row, cfg, output, signature):
                    "retry_pending": not correct and attempt < limit})
             if correct or attempt == limit:
                 return selected_entry
-            mode = "Stage 3 only (reuse Stage 1/2)" if attempt == 0 and judgement["score"] > REPORT_REUSE_THRESHOLD else "full Stage 1/2/3"
+            mode = "orchestrator only (reuse segment/2)" if attempt == 0 and judgement["score"] > REPORT_REUSE_THRESHOLD else "full segment/2/3"
             print(f"[Retry] {row['question_id']}: incorrect answer, judge={judgement['score']}. "
                   f"Correction {attempt + 1}/{limit}: {mode}.", flush=True)
     finally:
@@ -372,12 +372,12 @@ def collect_responses(output):
 
 
 def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_entry=None):
-    from pipeline import _select_caption_frames
+    from pipeline import _select_narrate_frames
     qid = row["question_id"]
     pipeline.adapter.question_id = qid
     sample_dir = output / "samples" / qid
-    first_path, second_path = output / "stage1" / (qid + ".json"), output / "stage2" / (qid + ".json")
-    report_path = output / "stage3" / (qid + "_report.json")
+    first_path, second_path = output / "segment" / (qid + ".json"), output / "track" / (qid + ".json")
+    report_path = output / "orchestrator" / (qid + "_report.json")
     video_hash = file_hash(row["video_path"])
     sample_signature = digest({"run": signature, "row": row, "video_sha256": video_hash})
     if attempt:
@@ -395,8 +395,8 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
     os.environ["OVAD_TASK_CONTEXT"] = str(context_path)
     os.environ.pop("OVAD_FRAME_MAP", None)
     os.environ["OVAD_SAMPLE_INTERVAL"] = str(cfg["distillation"]["sample_interval"])
-    entry = {**row, "obj_path": str(output / "stage1" / (qid + "_mask") / "obj.json"),
-             "stage1_path": str(first_path), "stage2_path": str(second_path), "report_path": str(report_path),
+    entry = {**row, "obj_path": str(output / "segment" / (qid + "_mask") / "obj.json"),
+             "segment_path": str(first_path), "track_path": str(second_path), "report_path": str(report_path),
              "attempt_index": attempt}
     if report_path.exists():
         report = read(report_path)
@@ -404,22 +404,22 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
             raise ValueError("Saved report configuration changed. Use a new output directory")
         if report["status"] in {"accepted", "review_required"}:
             if report["status"] == "accepted":
-                from build_sft_data import load_bundle
+                from build_orchestrator_enhance_data import load_bundle
                 load_bundle(entry, output)
             print(f"[Resume] {qid}: read existing {report['status']} report. No VLM calls.", flush=True)
             return {**entry, "status": report["status"]}
 
     if reuse_entry:
         source_report = read(reuse_entry["report_path"])
-        source_first, source_second = read(reuse_entry["stage1_path"]), read(reuse_entry["stage2_path"])
+        source_first, source_second = read(reuse_entry["segment_path"]), read(reuse_entry["track_path"])
         if any(stage.get("question_id") != qid or stage.get("run_signature") != source_report["run_signature"]
                for stage in (source_first, source_second)):
             raise ValueError("Reused stages belong to different samples or runs")
-        if (source_first["caption"] != source_report["caption"] or source_first["grounding"] != source_report["grounding"]
+        if (source_first["narrate"] != source_report["narrate"] or source_first["grounding"] != source_report["grounding"]
                 or any(source_second[key] != source_report[key]
                        for key in ("structured_state", "state_changes", "identified_events"))):
             raise ValueError("Reused stage evidence and its report disagree")
-        for key, path in (("stage1_path", first_path), ("stage2_path", second_path)):
+        for key, path in (("segment_path", first_path), ("track_path", second_path)):
             source = read(reuse_entry[key])
             reused = {**source, "run_signature": sample_signature,
                       "reused_from": {"path": reuse_entry[key], "run_signature": source["run_signature"]}}
@@ -433,48 +433,48 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
         if not Path(entry["obj_path"]).exists():
             write(entry["obj_path"], objects)
 
-    os.environ["OVAD_TASK_STAGE"] = "stage1"
+    os.environ["OVAD_TASK_STAGE"] = "segment"
     if first_path.exists():
         first = read(first_path)
         if first["run_signature"] != sample_signature:
-            raise ValueError("Stage 1 configuration changed. Use a new output directory")
+            raise ValueError("segment configuration changed. Use a new output directory")
         frames_dir, mask, anchor = first["frames_dir"], first["mask_path"], first["mask_frame_id"]
         if not Path(frames_dir).is_dir() or not Path(mask).is_file():
-            raise ValueError("Stage 1 files are missing. Use a new output directory")
-        print(f"[Resume] {qid}: reuse completed Stage 1.", flush=True)
+            raise ValueError("segment files are missing. Use a new output directory")
+        print(f"[Resume] {qid}: reuse completed segment.", flush=True)
     else:
         grounding = None
-        def select_relevant_entities(frames, objects, caption):
+        def select_relevant_entities(frames, objects, narrate):
             nonlocal grounding
-            grounding = select_grounding(row, frames, objects, caption, attempt=attempt)
+            grounding = select_grounding(row, frames, objects, narrate, attempt=attempt)
             return grounding["question_relevant_entities"]
 
-        relevant_only = cfg["distillation"].get("stage1_target_policy") == "question_relevant_v1"
+        relevant_only = cfg["distillation"].get("segment_target_policy") == "question_relevant_v1"
         selection_args = {"grounding_selector": select_relevant_entities} if relevant_only else {}
         initial_scan, extra_scan = grounding_scan_settings(cfg)
-        if cfg['distillation'].get('stage1_scan_policy') == 'missing_targets_v1':
+        if cfg['distillation'].get('segment_scan_policy') == 'missing_targets_v1':
             selection_args.update(num_scan_frames=initial_scan, additional_scan_frames=extra_scan)
-        native_frames, mask, ok, indices, caption, fps, anchor = pipeline.stage1_object_grounding(
+        native_frames, mask, ok, indices, narrate, fps, anchor = pipeline.segment_object_grounding(
             row["video_path"], {}, **selection_args)
-        if not ok or not caption or fps is None:
-            if getattr(pipeline, 'last_stage1_failure', None) == 'missing_relevant_entities':
-                raise ValueError('missing_relevant_entities: Stage 1 found no visible relevant target after rechecking')
-            if getattr(pipeline, 'last_stage1_failure', None) == 'empty_segmentation':
-                raise ValueError('empty_segmentation: Stage 1 found no valid mask after its scan budget')
-            raise ValueError("Native Stage 1 failed or produced no caption")
+        if not ok or not narrate or fps is None:
+            if getattr(pipeline, 'last_segment_failure', None) == 'missing_relevant_entities':
+                raise ValueError('missing_relevant_entities: segment found no visible relevant target after rechecking')
+            if getattr(pipeline, 'last_segment_failure', None) == 'empty_segmentation':
+                raise ValueError('empty_segmentation: segment found no valid mask after its scan budget')
+            raise ValueError("Native segment failed or produced no narrate")
         assert_no_errors(sample_dir)
         frames_dir = str(output / "work" / "frames" / qid)
         shutil.copytree(native_frames, frames_dir, dirs_exist_ok=True)
         # Keep native scratch intact. Only task-owned copies are used for later stages.
-        images = _select_caption_frames(frames_dir)
+        images = _select_narrate_frames(frames_dir)
         objects = read(entry["obj_path"])
         if relevant_only and grounding is None:
-            raise ValueError("Stage 1 did not select question-relevant entities before segmentation")
+            raise ValueError("segment did not select question-relevant entities before segmentation")
         if grounding is None:
             grounding = stage_answer(prompts.GROUNDING, "grounding", row, images,
-                                     {"recognized_objects": objects, "caption": caption})
+                                     {"recognized_objects": objects, "narrate": narrate})
         first = {"question_id": qid, "run_signature": sample_signature, "recognized_objects": objects,
-                 "caption": caption, "recommended_fps": fps, "grounding": grounding,
+                 "narrate": narrate, "recommended_fps": fps, "grounding": grounding,
                  "frames_dir": frames_dir, "mask_path": mask, "mask_frame_id": anchor,
                  "source_frame_indices": indices, "num_recognition_frames": 1, "num_mask_scan_frames": 5}
         if relevant_only:
@@ -485,7 +485,7 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
             first['num_mask_scan_frames'] = len(selection.get('scan_frame_indices', [])) or initial_scan
         write(first_path, first)
 
-    images = _select_caption_frames(frames_dir, max_frames=24) if attempt else _select_caption_frames(frames_dir)
+    images = _select_narrate_frames(frames_dir, max_frames=24) if attempt else _select_narrate_frames(frames_dir)
     import cv2
     cap = cv2.VideoCapture(row["video_path"])
     source_fps = cap.get(cv2.CAP_PROP_FPS)
@@ -493,13 +493,13 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
     if source_fps <= 0:
         raise ValueError("The video has no valid source frame rate")
     os.environ["OVAD_SOURCE_FPS"] = str(source_fps)
-    os.environ["OVAD_TASK_STAGE"] = "stage2"
-    os.environ['OVAD_STAGE1_METADATA'] = str(Path(first['mask_path']).parent / 'segmentation_metadata.json')
+    os.environ["OVAD_TASK_STAGE"] = "track"
+    os.environ['OVAD_SEGMENT_METADATA'] = str(Path(first['mask_path']).parent / 'segmentation_metadata.json')
     if second_path.exists():
         second = read(second_path)
         if second["run_signature"] != sample_signature:
-            raise ValueError("Stage 2 configuration changed. Use a new output directory")
-        print(f"[Resume] {qid}: reuse completed Stage 2 summary.", flush=True)
+            raise ValueError("track configuration changed. Use a new output directory")
+        print(f"[Resume] {qid}: reuse completed track summary.", flush=True)
     else:
         sampling, sampling_path = prepare_tracking_frames(output, qid, first, cfg["distillation"], source_fps)
         os.environ["OVAD_FRAME_MAP"] = str(sampling_path)
@@ -510,13 +510,13 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
         pred_dir = resume_tracking(ROOT, cfg, output, qid, first, os.environ.get("OVAD_VLM_MODEL", ""),
                                    sampling=sampling)
         if pred_dir is None:
-            _, pred_dir, _, _, ok = pipeline.stage2_tracking(row["video_path"], sampling["frames_dir"], mask,
+            _, pred_dir, _, _, ok = pipeline.track_tracking(row["video_path"], sampling["frames_dir"], mask,
                 fps=sampling["native_fps"], mask_frame_id=sampling["mask_frame_id"])
             if not ok:
-                raise ValueError("Native Stage 2 failed. Inspect the tracking log")
+                raise ValueError("Native track failed. Inspect the tracking log")
         assert_no_errors(sample_dir)
         evidence = collect_tracking(pred_dir, sampling)
-        durable = output / "stage2" / qid / "native"
+        durable = output / "track" / qid / "native"
         shutil.copytree(pred_dir, durable, dirs_exist_ok=True)
         state_prompt = prompts.STATE
         if 'tracking_quality' in evidence:
@@ -530,8 +530,8 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
                   "sample_interval": cfg["distillation"]["sample_interval"]}
         write(second_path, second)
 
-    os.environ["OVAD_TASK_STAGE"] = "stage3"
-    evidence = {"grounding": first["grounding"], "caption": first["caption"],
+    os.environ["OVAD_TASK_STAGE"] = "orchestrator"
+    evidence = {"grounding": first["grounding"], "narrate": first["narrate"],
                 **{key: second[key] for key in ("structured_state", "state_changes", "identified_events")}}
     report_prompt = prompts.REPORT
     if 'tracking_quality' in second:
@@ -540,7 +540,7 @@ def _distill_attempt(pipeline, row, cfg, output, signature, *, attempt=0, reuse_
     final = stage_answer(report_prompt, "report", row, images, evidence, name="report_draft")
     selected_call = "report_draft"
     assert_no_errors(sample_dir)
-    calls = sorted((sample_dir / "vlm_responses" / "stage3").glob(selected_call + "_*.json"))
+    calls = sorted((sample_dir / "vlm_responses" / "orchestrator").glob(selected_call + "_*.json"))
     if len(calls) != 1:
         raise ValueError("Expected exactly one selected final response")
     final_response = read(calls[0])["response"]

@@ -1,4 +1,4 @@
-"""Validate masks and bind semantic requests to Stage 1 instance labels."""
+"""Validate masks and bind semantic requests to segment instance labels."""
 import json
 from pathlib import Path
 
@@ -77,16 +77,16 @@ def checked_mask(mask, image, audit, *, operation, frame_idx, object_idx):
     return value
 
 
-def stage1_identity(instance_name, metadata_path):
+def segment_identity(instance_name, metadata_path):
     if not metadata_path:
-        raise ValueError("The grounded identity policy requires Stage 1 metadata")
+        raise ValueError("The grounded identity policy requires segment metadata")
     mask_id = int(instance_name.rsplit("_", 1)[1])
     metadata = json.loads(Path(metadata_path).read_text())
     matches = [x for x in metadata["tracking_targets"] if x["mask_id"] == mask_id]
     if len(matches) != 1 or not matches[0].get("entity"):
-        raise ValueError(f"Missing or duplicate Stage 1 identity for {instance_name}")
-    return {"instance_id": instance_name, "stage1_mask_id": mask_id,
-            "stage1_entity": matches[0]["entity"]}
+        raise ValueError(f"Missing or duplicate segment identity for {instance_name}")
+    return {"instance_id": instance_name, "segment_mask_id": mask_id,
+            "segment_entity": matches[0]["entity"]}
 
 
 def identity_instructions(identity, color, previous=None):
@@ -97,7 +97,7 @@ def identity_instructions(identity, color, previous=None):
         "Do not replace the marked object with an object that it holds or touches.\n"
         "If the contour marks a hand, describe the hand. Do not name the held object as OBJECT.\n"
         "If the contour marks a table, describe the table. Objects on the table are separate objects.\n"
-        "The Stage 1 entity is a reference label, not proof. Check it against the marked region.\n"
+        "The segment entity is a reference label, not proof. Check it against the marked region.\n"
         "Do not infer the identity from the question or the expected action.\n"
         "Add these two labels to the requested result:\n"
         "IDENTITY_STATUS: [consistent/conflict/uncertain]\n"

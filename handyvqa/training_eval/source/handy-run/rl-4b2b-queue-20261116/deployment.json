@@ -343,7 +343,7 @@
   "stage_parallel_policy": {
     "enabled_array": "23847581",
     "model": "4b-rl",
-    "scheduling": "Per-question progression across disjoint resident general/specialist groups; general prepare and stage3 serialized; policy serialized with its colocated tool group.",
+    "scheduling": "Per-question progression across disjoint resident general/specialist groups; general prepare and orchestrator serialized; policy serialized with its colocated tool group.",
     "activation": "Existing supervised dispatcher reloads only after its pending cohort finishes; following array tasks load the new source at startup."
   }
 }

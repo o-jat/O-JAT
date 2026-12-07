@@ -1,5 +1,5 @@
 name: Native O-VAD with HanDyVQA task instructions
-stage1_filter:
+segment_filter:
   cross_prompt_iou: 0.8
   min_area_pixels: 100
   min_area_fraction: 0.0005
@@ -90,12 +90,12 @@ eval:
   skip_first_frame: true
   temploc_max_pad: 0
 distillation:
-  stage1_target_policy: question_relevant_v1
-  stage2_instance_policy: grounded_identity_v2
-  stage1_scan_policy: missing_targets_v1
-  stage1_initial_scan_frames: 5
-  stage1_additional_scan_frames: 5
-  stage2_mask_policy: nonempty_masks_v1
+  segment_target_policy: question_relevant_v1
+  track_instance_policy: grounded_identity_v2
+  segment_scan_policy: missing_targets_v1
+  segment_initial_scan_frames: 5
+  segment_additional_scan_frames: 5
+  track_mask_policy: nonempty_masks_v1
   max_corrective_retries: 0
   tracking_frame_stride: 5
   sample_interval: 2

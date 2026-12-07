@@ -19,7 +19,7 @@ python evaluate.py \
 python evaluate.py \
     --dataset autolab \
     --vqa     /path/to/vqa.jsonl \
-    --reports /path/to/stage3/AutoLab
+    --reports /path/to/orchestrator/AutoLab
 
 ---------------------------------------------------------------------------
 Report format (key fields used):

@@ -30,7 +30,7 @@ def main():
     settings = vision_settings(args.model)
     counts = Counter()
     constant_recog_rewards = Counter()
-    constant_recog = '<think>Scan.</think><tool>{"name":"recog","arguments":{"num_scan_frames":1}}</tool>'
+    constant_recog = '<think>Scan.</think><tool>{"name":"segment","arguments":{"num_scan_frames":1}}</tool>'
     selected = {}
     for i, row in enumerate(rows):
         is_answer = row['_stage'] == 'answer'
@@ -46,7 +46,7 @@ def main():
             assert rl.reward_func([None], [row['output']], **kwargs) == [0.2]
         else:
             constant_reward = rl.reward_func([None], [constant_recog], **kwargs)[0]
-            assert constant_reward == (1.0 if row['_stage'] == 'recog' else .2)
+            assert constant_reward == (1.0 if row['_stage'] == 'segment' else .2)
             constant_recog_rewards[f"{row['_stage']}:{constant_reward}"] += 1
         counts[row['_stage']] += 1
         selected.setdefault(row['question_type'],row['question_id'])

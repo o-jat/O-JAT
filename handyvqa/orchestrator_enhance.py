@@ -2,7 +2,7 @@
 """Full-parameter Qwen3-VL SFT for the existing four-round HanDyVQA JSONL.
 
 No model or GPU is needed for --check-data. See --help and the SFT section
-in README.md. Optional dependencies are imported only when needed.
+in ../README.md. Optional dependencies are imported only when needed.
 """
 import argparse
 from collections import Counter, OrderedDict
@@ -12,7 +12,9 @@ import math
 from pathlib import Path
 
 
-STAGES = ("recog", "caption", "track", "answer")
+from checkpoint_compat import normalize_tool_name
+
+STAGES = ("segment", "narrate", "track", "answer")
 
 
 def read_data(filename, video_root=None):
@@ -44,7 +46,7 @@ def read_data(filename, video_root=None):
                     raise ValueError("Invalid accepted answer target")
             else:
                 target = tagged_json(row["output"], "tool")
-                if target.get("name") != stage or not isinstance(target.get("arguments"), dict):
+                if normalize_tool_name(target.get("name")) != stage or not isinstance(target.get("arguments"), dict):
                     raise ValueError(f"Expected a {stage} tool target")
             path = Path(row["input"])
             path = (root / path).resolve() if not path.is_absolute() else path.resolve()

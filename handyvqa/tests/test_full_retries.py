@@ -6,7 +6,7 @@ import types
 import sys
 from unittest.mock import patch
 
-import build_sft_data as builder
+import build_orchestrator_enhance_data as builder
 import distill_handyvqa as runner
 import task_resume
 import task_runtime
@@ -30,8 +30,8 @@ class FullRetryTests(Fixture):
         self.confidence = 0.9
         self.native_calls, self.api_calls = [], []
         self.fail_once = None
-        self.native_module = types.SimpleNamespace(_select_caption_frames=lambda path, max_frames=8: [],
-                                                  STAGE1_ROOT="original-1", STAGE2_ROOT="original-2", STAGE3_ROOT="original-3")
+        self.native_module = types.SimpleNamespace(_select_narrate_frames=lambda path, max_frames=8: [],
+                                                  SEGMENT_ROOT="original-1", TRACK_ROOT="original-2", ORCHESTRATOR_ROOT="original-3")
         cv2_module = types.SimpleNamespace(CAP_PROP_FPS=5, VideoCapture=lambda path:
                             types.SimpleNamespace(get=lambda prop: 30, release=lambda: None))
         for mock in (patch.dict("sys.modules", {"pipeline": self.native_module, "cv2": cv2_module}),
@@ -56,32 +56,32 @@ class FullRetryTests(Fixture):
             adapter = types.SimpleNamespace()
             verbose = False
             _sam3_segmenter = None
-            _stage1_mod = None
+            _segment_mod = None
 
-            def stage1_object_grounding(inner, video, metadata):
+            def segment_object_grounding(inner, video, metadata):
                 context = read(os.environ["OVAD_TASK_CONTEXT"])
                 attempt = context.get("attempt_index", 0)
-                owner.native_calls.append((attempt, "stage1"))
-                owner.assertEqual(owner.native_module.STAGE1_ROOT, output / "stage1")
+                owner.native_calls.append((attempt, "segment"))
+                owner.assertEqual(owner.native_module.SEGMENT_ROOT, output / "segment")
                 # A loaded model may be shared, but this computation runs again.
                 if inner._sam3_segmenter is None:
                     inner._sam3_segmenter = object()
                 owner.ask("Identify visible objects.", [], name="recognition")
-                owner.ask("Describe the scene.", [], name="caption")
+                owner.ask("Describe the scene.", [], name="narrate")
                 frames = output / "fresh_frames"
                 for index in range(12):
                     atomic_text(frames / f"{index:07d}.jpg", f"attempt {attempt}, frame {index}")
-                mask_dir = output / "stage1" / (owner.row["question_id"] + "_mask")
+                mask_dir = output / "segment" / (owner.row["question_id"] + "_mask")
                 mask = mask_dir / "0000000.png"
                 atomic_text(mask, f"new mask for attempt {attempt}")
                 write(mask_dir / "obj.json", ["card"])
                 return str(frames), str(mask), True, list(range(12)), "A hand holds a card.", 4, 0
 
-            def stage2_tracking(inner, *args, **kwargs):
+            def track_tracking(inner, *args, **kwargs):
                 context = read(os.environ["OVAD_TASK_CONTEXT"])
                 attempt = context.get("attempt_index", 0)
-                owner.native_calls.append((attempt, "stage2"))
-                owner.assertEqual(owner.native_module.STAGE2_ROOT, output / "stage2")
+                owner.native_calls.append((attempt, "track"))
+                owner.assertEqual(owner.native_module.TRACK_ROOT, output / "track")
                 owner.assertIn(str(output / "work"), args[1])
                 owner.ask("Inspect the tracked objects.", [], name="tracking")
                 directory = output / "fresh_predictions"
@@ -97,7 +97,7 @@ class FullRetryTests(Fixture):
         if self.fail_once == (attempt, name):
             self.fail_once = None
             raise RuntimeError("Synthetic interruption")
-        values = {"recognition": ["card"], "caption": {"caption": "A hand holds a card.", "fps": 4},
+        values = {"recognition": ["card"], "narrate": {"narrate": "A hand holds a card.", "fps": 4},
                   "tracking": "yes", "grounding": GROUNDING, "state": STATE,
                   "report_draft": {**FINAL, "answer": self.answers[attempt], "confidence": self.confidence}}
         self.assertNotIn("previous_answer", prompt)
@@ -123,22 +123,22 @@ class FullRetryTests(Fixture):
         entry = self.run_sample()
         self.assertEqual(entry["status"], "accepted")
         self.assertEqual(entry["attempt_index"], 2)
-        self.assertEqual(self.native_calls, [(i, stage) for i in range(3) for stage in ("stage1", "stage2")])
+        self.assertEqual(self.native_calls, [(i, stage) for i in range(3) for stage in ("segment", "track")])
         self.assertEqual(len(self.api_calls), 18)
         for attempt, stage, name, request in self.api_calls:
             text = dumps(request["input"])
-            self.assertEqual("accepted_indices" in text, attempt > 0 or stage == "stage2")
+            self.assertEqual("accepted_indices" in text, attempt > 0 or stage == "track")
             if attempt > 0:
                 self.assertIn('"accepted_options"', text.replace('\\"', '"'))
             self.assertEqual(request["input"][0]["content"], SYSTEM_PROMPT)
-        reports = [read(self.output_root / "stage3/state_0001_report.json")]
-        reports += [read(self.output_root / f"corrective_retries/state_0001/attempt_{i}/stage3/state_0001_report.json") for i in (1, 2)]
+        reports = [read(self.output_root / "orchestrator/state_0001_report.json")]
+        reports += [read(self.output_root / f"corrective_retries/state_0001/attempt_{i}/orchestrator/state_0001_report.json") for i in (1, 2)]
         self.assertEqual([r["answer"] for r in reports], [1, 1, 0])
         self.assertEqual([r["corrected"] for r in reports], [False, True, True])
         self.assertEqual(len({r["run_signature"] for r in reports}), 3)
-        self.assertEqual(self.native_module.STAGE1_ROOT, "original-1")
-        self.assertEqual(self.native_module.STAGE2_ROOT, "original-2")
-        self.assertEqual(self.native_module.STAGE3_ROOT, "original-3")
+        self.assertEqual(self.native_module.SEGMENT_ROOT, "original-1")
+        self.assertEqual(self.native_module.TRACK_ROOT, "original-2")
+        self.assertEqual(self.native_module.ORCHESTRATOR_ROOT, "original-3")
         archive = runner.collect_responses(self.output_root)
         self.assertEqual(len(archive), 18)
         self.assertEqual({r["attempt_index"] for r in archive}, {0, 1, 2})
@@ -149,7 +149,7 @@ class FullRetryTests(Fixture):
         samples = [loads(line) for line in self.output.read_text().splitlines()]
         self.assertEqual(samples[-1]["output"], reports[-1]["final_response"])
         self.assertNotIn("accepted_indices", dumps(samples))
-        self.assertTrue(all("attempt_2" in entry[key] for key in ("obj_path", "stage1_path", "stage2_path", "report_path")))
+        self.assertTrue(all("attempt_2" in entry[key] for key in ("obj_path", "segment_path", "track_path", "report_path")))
         audit = read(self.output_root / "samples/state_0001/corrective_summary.json")
         self.assertEqual(audit["selected_entry"], entry)
         self.assertFalse(audit["retry_pending"])
@@ -206,7 +206,7 @@ class FullRetryTests(Fixture):
             entry = self.run_sample()
         self.assertEqual(entry['status'], 'review_required')
         self.assertEqual(entry['attempt_index'], 0)
-        self.assertEqual(entry['skip_reason'], 'corrective_stage1_failed_after_retry_budget')
+        self.assertEqual(entry['skip_reason'], 'corrective_segment_failed_after_retry_budget')
         audit = read(self.output_root / 'samples/state_0001/corrective_summary.json')
         self.assertEqual(len(audit['execution_failures']), 2)
         self.assertFalse(audit['retry_pending'])
@@ -233,17 +233,17 @@ class FullRetryTests(Fixture):
         entry = self.run_sample()
         self.assertEqual(entry["status"], "accepted")
         self.assertEqual(entry["attempt_index"], 2)
-        self.assertEqual(self.native_calls, [(0, "stage1"), (0, "stage2"), (2, "stage1"), (2, "stage2")])
+        self.assertEqual(self.native_calls, [(0, "segment"), (0, "track"), (2, "segment"), (2, "track")])
         self.assertEqual([name for attempt, _, name, _ in self.api_calls if attempt == 1], ["report_draft"])
-        self.assertTrue(read(self.output_root / "corrective_retries/state_0001/attempt_1/stage3/state_0001_report.json")["corrected"])
+        self.assertTrue(read(self.output_root / "corrective_retries/state_0001/attempt_1/orchestrator/state_0001_report.json")["corrected"])
         reused = self.output_root / "corrective_retries/state_0001/attempt_1"
-        for stage in ("stage1", "stage2"):
+        for stage in ("segment", "track"):
             old = read(self.output_root / stage / "state_0001.json")
             new = read(reused / stage / "state_0001.json")
             self.assertEqual(new.pop("reused_from")["run_signature"], old.pop("run_signature"))
             new.pop("run_signature")
             self.assertEqual(old, new)
-        self.assertEqual(read(reused / "stage3/state_0001_report.json")["retry_mode"], "report_only")
+        self.assertEqual(read(reused / "orchestrator/state_0001_report.json")["retry_mode"], "report_only")
         before = len(self.api_calls), len(self.judge_calls), len(self.native_calls)
         self.assertEqual(self.run_sample(), entry)
         self.assertEqual((len(self.api_calls), len(self.judge_calls), len(self.native_calls)), before)
@@ -253,11 +253,11 @@ class FullRetryTests(Fixture):
         self.scores = [0.71]
         entry = self.run_sample()
         self.assertEqual(entry["attempt_index"], 1)
-        self.assertEqual(self.native_calls, [(0, "stage1"), (0, "stage2")])
+        self.assertEqual(self.native_calls, [(0, "segment"), (0, "track")])
         samples = builder.make_samples(entry, self.output_root)
         self.assertEqual(len(samples), 4)
         observation = loads(samples[-1]["history"][2][1][len("<information>"):-len("</information>")])
-        initial = read(self.output_root / "stage2/state_0001.json")
+        initial = read(self.output_root / "track/state_0001.json")
         self.assertEqual(observation, {key: initial[key] for key in ("state_changes", "identified_events", "structured_state")})
         self.assertNotIn("judge", dumps(samples))
         self.assertEqual([attempt for attempt, _ in self.judge_calls], [0])
@@ -266,8 +266,8 @@ class FullRetryTests(Fixture):
         self.answers = [1, 0]
         self.scores = [0.7]
         self.run_sample()
-        self.assertIn((1, "stage1"), self.native_calls)
-        self.assertIn((1, "stage2"), self.native_calls)
+        self.assertIn((1, "segment"), self.native_calls)
+        self.assertIn((1, "track"), self.native_calls)
 
     def test_all_wrong_keeps_highest_scoring_not_last_attempt(self):
         self.answers = [1, 1, 1]
@@ -281,7 +281,7 @@ class FullRetryTests(Fixture):
         self.assertEqual(len(audit["attempts"]), 3)
         self.assertEqual(audit["selected_attempt"], 1)
         self.assertEqual(read(entry["report_path"])["answer"], 1)
-        self.assertIn((2, "stage2"), self.native_calls)
+        self.assertIn((2, "track"), self.native_calls)
         self.assertEqual(self.run_sample(), entry)
 
     def test_tied_scores_keep_earliest_attempt(self):
@@ -294,18 +294,18 @@ class FullRetryTests(Fixture):
         self.fail_once = (1, "report_draft")
         with self.assertRaisesRegex(RuntimeError, "Synthetic interruption"):
             self.run_sample()
-        self.assertEqual(self.native_calls, [(0, "stage1"), (0, "stage2")])
+        self.assertEqual(self.native_calls, [(0, "segment"), (0, "track")])
         self.assertEqual(self.run_sample()["attempt_index"], 2)
-        self.assertEqual(self.native_calls, [(0, "stage1"), (0, "stage2"), (2, "stage1"), (2, "stage2")])
+        self.assertEqual(self.native_calls, [(0, "segment"), (0, "track"), (2, "segment"), (2, "track")])
 
     def test_judge_failure_does_not_invent_score_or_start_retry(self):
         with patch.object(runner, "judge_report", side_effect=RuntimeError("Synthetic judge failure")):
             with self.assertRaisesRegex(RuntimeError, "Synthetic judge failure"):
                 self.run_sample()
         self.assertFalse((self.output_root / "corrective_retries").exists())
-        self.assertTrue((self.output_root / "stage3/state_0001_report.json").exists())
+        self.assertTrue((self.output_root / "orchestrator/state_0001_report.json").exists())
         self.assertEqual(self.run_sample()["status"], "accepted")
-        self.assertEqual(self.native_calls.count((0, "stage1")), 1)
+        self.assertEqual(self.native_calls.count((0, "segment")), 1)
 
     def test_old_correct_low_confidence_uses_new_export_view_without_judge(self):
         self.answers = [0]
@@ -324,11 +324,11 @@ class FullRetryTests(Fixture):
         self.assertEqual(len(builder.make_samples(changed, self.output_root)), 4)
         self.assertEqual(self.judge_calls, [])
 
-    def test_mismatched_reuse_source_fails_before_new_stage3(self):
+    def test_mismatched_reuse_source_fails_before_new_orchestrator(self):
         self.scores = [0.9]
         self.cfg["distillation"]["max_full_retries"] = 0
         self.run_sample()
-        path = self.output_root / "stage2/state_0001.json"
+        path = self.output_root / "track/state_0001.json"
         stage = read(path)
         stage["run_signature"] = "different"
         write(path, stage)
@@ -341,10 +341,10 @@ class FullRetryTests(Fixture):
         self.fail_once = (1, "report_draft")
         with self.assertRaisesRegex(RuntimeError, "Synthetic interruption"):
             self.run_sample()
-        self.assertEqual(self.native_module.STAGE1_ROOT, "original-1")
+        self.assertEqual(self.native_module.SEGMENT_ROOT, "original-1")
         self.assertFalse((self.output_root / "corrective_retries/state_0001/attempt_2").exists())
         self.assertEqual(self.run_sample()["attempt_index"], 2)
-        self.assertEqual(self.native_calls, [(i, stage) for i in range(3) for stage in ("stage1", "stage2")])
+        self.assertEqual(self.native_calls, [(i, stage) for i in range(3) for stage in ("segment", "track")])
 
     def test_old_wrong_review_report_can_retry_without_modifying_it(self):
         self.cfg["distillation"]["max_full_retries"] = 0
@@ -359,7 +359,7 @@ class FullRetryTests(Fixture):
         self.cfg["distillation"]["max_full_retries"] = 2
         self.assertEqual(self.run_sample()["attempt_index"], 2)
         self.assertEqual(path.read_bytes(), before)
-        self.assertEqual(self.native_calls.count((0, "stage1")), 1)
+        self.assertEqual(self.native_calls.count((0, "segment")), 1)
 
     def test_retry_limit_validation_and_single_retry(self):
         for value in (-1, 3, True, 1.5, "2", None):
@@ -377,8 +377,8 @@ class FullRetryTests(Fixture):
         self.answers = [0]
         entry = self.run_sample()
         self.assertEqual(entry["attempt_index"], 0)
-        self.assertEqual(entry["report_path"], str(self.output_root / "stage3/state_0002_report.json"))
-        self.assertEqual(self.native_module.STAGE1_ROOT, "original-1")
+        self.assertEqual(entry["report_path"], str(self.output_root / "orchestrator/state_0002_report.json"))
+        self.assertEqual(self.native_module.SEGMENT_ROOT, "original-1")
         self.assertIs(self.native._sam3_segmenter, weights)
 
     def test_completed_attempts_remain_unchanged_during_later_retry(self):

@@ -4,12 +4,12 @@ from pathlib import Path
 import random
 import unittest
 
-import build_sft_data as legacy
+import build_orchestrator_enhance_data as legacy
 import importlib.util
 if all(importlib.util.find_spec(name) is not None for name in
-       ("build_sft_data_compacted", "build_sft_data_compacted_merge")):
-    import build_sft_data_compacted as previous
-    import build_sft_data_compacted_merge as merged
+       ("build_orchestrator_enhance_data_compacted", "build_orchestrator_enhance_data_compacted_merge")):
+    import build_orchestrator_enhance_data_compacted as previous
+    import build_orchestrator_enhance_data_compacted_merge as merged
 else:
     previous = merged = None
 from sft_event_merge import (META, compact_observation, expand_observation, compact_samples,
@@ -187,7 +187,7 @@ class MergeBuilderTests(Fixture):
     def test_cli_functions_write_both_versions_and_restore_without_sources(self):
         original, restored = self.root / "original.jsonl", self.root / "restored.jsonl"
         watched = [self.input, Path(legacy.__file__), Path(previous.__file__)]
-        watched += [Path(self.entry[k]) for k in ("obj_path", "stage1_path", "stage2_path", "report_path")]
+        watched += [Path(self.entry[k]) for k in ("obj_path", "segment_path", "track_path", "report_path")]
         before = {p: file_hash(p) for p in watched}
         summary = merged.create_multi_round_dataset(self.input, self.output, original_output=original)
         self.assertTrue(summary["roundtrip_verified"])
@@ -196,7 +196,7 @@ class MergeBuilderTests(Fixture):
         legacy.create_multi_round_dataset(self.input, baseline)
         self.assertEqual(original.read_bytes(), baseline.read_bytes())
         self.assertEqual(before, {p: file_hash(p) for p in watched})
-        Path(self.entry["stage2_path"]).unlink()
+        Path(self.entry["track_path"]).unlink()
         merged.restore_dataset(self.output, restored)
         self.assertEqual(restored.read_bytes(), baseline.read_bytes())
 

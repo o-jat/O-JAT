@@ -61,10 +61,10 @@ REPAIR_INSTRUCTION = ('The previous generation was incomplete or invalid and has
     'Use only the documented keys and exact recognized object names.')
 
 
-def validate_caption_objects(arguments, inventory):
-    """Bind caption targets to evidence without requiring verbatim policy copies."""
+def validate_narrate_objects(arguments, inventory):
+    """Bind narrate targets to evidence without requiring verbatim policy copies."""
     if not inventory:
-        return dict(objects=[])  # Caption can inspect the video directly.
+        return dict(objects=[])  # Narrate can inspect the video directly.
     objects = arguments['objects']
     if any(name not in inventory for name in objects):
         objects = inventory  # Never promote invented/paraphrased names to evidence.
@@ -152,10 +152,10 @@ def rollout_steps(row, generate, backend=None, max_turns=8, on_event=None, on_re
             kind, action = parse_action(text, len(options))
             if mode == 'final' and kind != 'answer':
                 raise ValueError('Final-only generation returned a forbidden tool call')
-            if kind == 'tool' and action['name'] == 'caption':
-                event['caption_requested_objects'] = action['arguments']['objects']
-                action = dict(action, arguments=validate_caption_objects(action['arguments'], inventory))
-                event['caption_object_binding'] = ('recognized_inventory' if inventory else 'visual_only')
+            if kind == 'tool' and action['name'] == 'narrate':
+                event['narrate_requested_objects'] = action['arguments']['objects']
+                action = dict(action, arguments=validate_narrate_objects(action['arguments'], inventory))
+                event['narrate_object_binding'] = ('recognized_inventory' if inventory else 'visual_only')
         except (ValueError, TypeError, KeyError) as exc:
             event.update(status='failure', failure_kind='length_truncation' if event.get('length_truncated')
                          else 'response_format', format_error=str(exc))
@@ -198,7 +198,7 @@ def rollout_steps(row, generate, backend=None, max_turns=8, on_event=None, on_re
                 event.update(status='failure', failure_kind=observation.get('failure_kind', 'execution'))
             else:
                 event['status'] = 'completed'
-            if action['name'] == 'recog':
+            if action['name'] == 'segment':
                 candidates = observation if isinstance(observation, list) else observation.get('recognized_objects')
                 if isinstance(candidates, list) and all(isinstance(x, str) for x in candidates):
                     inventory = candidates
@@ -350,7 +350,7 @@ def tools_identity(config):
     return dict(code={name: sha256(repo / name) for name in names},
                 vendor_code={str(p.relative_to(vendor)): sha256(p) for p in vendor_files},
                 config_sha256=sha256(config['graph_config']), model=model_identity(config['qwen_model']),
-                stage2_model=model_identity(config['stage2_model']),
+                track_model=model_identity(config['track_model']),
                 tool_config_sha256=hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
                 weights={key: [Path(config[key]).stat().st_size, Path(config[key]).stat().st_mtime_ns]
                          for key in weights})

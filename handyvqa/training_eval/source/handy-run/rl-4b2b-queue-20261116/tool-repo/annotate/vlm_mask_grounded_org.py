@@ -507,7 +507,7 @@ Be specific and descriptive. List each distinct object separately."""
         # Save outside the disposable segmentation work tree before decoding.
         diagnostic = StateChangeDiagnostic(
             os.environ.get('HANDY_VLM_LOG_DIR', 'logs/vlm'),
-            dict(sample_id=os.environ.get('HANDY_SAMPLE_ID'), tool_name='recog', operation='recognition',
+            dict(sample_id=os.environ.get('HANDY_SAMPLE_ID'), tool_name='segment', operation='recognition',
                  tool_call_id=os.environ.get('HANDY_TOOL_CALL_ID'), model_name=os.environ.get('QWEN_MODEL_PATH'),
                  image_paths=[abs_image_path], frame_ids=[0], frame_timestamps_seconds=[0.0],
                  request=dict(max_new_tokens=1024, do_sample=False, temperature=0.0,

@@ -90,7 +90,7 @@ class RetryTests(unittest.TestCase):
         write(self.context, {'row': {'question_id': 'fixture', 'question': 'How does the pump move?',
                                    'options': ['press', 'turn'], 'answer_idx': [0]},
                              'sample_dir': str(self.root), 'api': 'responses', 'max_output_tokens': 1000})
-        env = patch.dict(os.environ, OVAD_TASK_CONTEXT=str(self.context), OVAD_VLM_MODEL='mock', OVAD_TASK_STAGE='stage2')
+        env = patch.dict(os.environ, OVAD_TASK_CONTEXT=str(self.context), OVAD_VLM_MODEL='mock', OVAD_TASK_STAGE='track')
         env.start()
         self.addCleanup(env.stop)
         self.requests = []
@@ -109,10 +109,10 @@ class RetryTests(unittest.TestCase):
         return runtime.ask('Identify.', content=BLOCKS, client=self.client, name='tracking')
 
     def canonical(self):
-        return next(p for p in (self.root / 'vlm_responses/stage2').glob('tracking_*.json') if not p.name.endswith('.error.json'))
+        return next(p for p in (self.root / 'vlm_responses/track').glob('tracking_*.json') if not p.name.endswith('.error.json'))
 
     def archive(self):
-        return self.root / 'vlm_format_retries/stage2' / self.canonical().stem
+        return self.root / 'vlm_format_retries/track' / self.canonical().stem
 
     def test_success_after_retry_preserves_raw_records_and_reuses_selected_cache(self):
         bad = response({k: v for k, v in FIELDS.items() if k != 'MATERIAL'})
@@ -215,13 +215,13 @@ class RetryTests(unittest.TestCase):
     def test_nontracking_calls_keep_existing_retry_policy(self):
         self.responses = ['invalid format']
         with self.assertRaises(ValueError):
-            runtime.ask('Caption.', client=self.client, name='caption')
+            runtime.ask('Narrate.', client=self.client, name='narrate')
         self.assertEqual(len(self.requests), 1)
 
     def test_grounding_bbox_retries_tool_call_and_word_coordinate(self):
         prompt = 'Use NORMALIZED coordinates: {"x1": <int>, "y1": <int>, "x2": <int>, "y2": <int>}'
         good = {'x1': 0, 'y1': 20, 'x2': 95, 'y2': 100}
-        self.responses = ['<think>Visible card.</think><tool>{"name":"recog"}</tool>',
+        self.responses = ['<think>Visible card.</think><tool>{"name":"segment"}</tool>',
                           '<think>Visible card.</think><answer>{"x1":0,"y1":20,"x2": ninety-five,"y2":100}</answer>',
                           response(good)]
         self.assertEqual(runtime.ask(prompt, client=self.client, name='grounding'), dumps(good))

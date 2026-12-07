@@ -6,7 +6,7 @@ import distill_handyvqa as runner
 
 class GroundingRecoveryTests(unittest.TestCase):
     def check(self, results, attempt=0):
-        with patch('pipeline._select_caption_frames', side_effect=lambda path, max_frames: list(range(max_frames))) as frames, \
+        with patch('pipeline._select_narrate_frames', side_effect=lambda path, max_frames: list(range(max_frames))) as frames, \
                 patch.object(runner, 'stage_answer', side_effect=results) as answer:
             result = runner.select_grounding({'question_id': 'test'}, 'frames', ['book'], 'A book.', attempt=attempt)
         return result, frames, answer

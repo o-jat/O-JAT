@@ -84,8 +84,8 @@ class DeploymentTests(unittest.TestCase):
         for hw in ('a100', 'a40'):
             base = read(D / 'config' / f'tools-{hw}-base.json')
             rl = read(D / 'config' / f'tools-{hw}-rl.json')
-            self.assertEqual(base['stage2_model'], base['qwen_model'])
-            self.assertNotEqual(rl['stage2_model'], rl['qwen_model'])
+            self.assertEqual(base['track_model'], base['qwen_model'])
+            self.assertNotEqual(rl['track_model'], rl['qwen_model'])
 
     def test_rl_reward_and_training_recipe_preserved(self):
         original = D.parent / 'rl-4b/code'

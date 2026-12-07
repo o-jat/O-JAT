@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build an experimental, lossy SFT dataset with an overall track description.
 
-Use only the existing Stage 2 structured state for the track observation.
+Use only the existing track structured state for the track observation.
 Remove clip lists, exact timestamps, and detailed interaction lists from SFT history.
 Summarization preserves source files, prompts, and selected assistant targets.
 This summary cannot restore the removed detail and does not call a model.
@@ -10,7 +10,7 @@ import argparse
 import copy
 from pathlib import Path
 
-import build_sft_data as legacy
+import build_orchestrator_enhance_data as legacy
 from task_data import atomic_text, dumps, loads, validate
 from sft_templates import DEFAULT_SEED, add_template_arguments, template_metadata
 
@@ -101,7 +101,7 @@ def create_multi_round_dataset(input_jsonl, output_jsonl, *, original_output=Non
         atomic_text(original_target, old_text)
     return {"videos": len(seen), "sft_samples": len(summary_samples), "excluded": excluded,
             "original_bytes": len(old_text.encode()), "summary_bytes": len(new_text.encode()),
-            "lossless": False, "summary_source": "stage2.structured_state",
+            "lossless": False, "summary_source": "track.structured_state",
             "removed_state_change_records": removed_changes, "removed_interaction_records": removed_interactions,
             "output": str(target), "original_output": str(original_target) if original_target is not None else None, **templates}
 

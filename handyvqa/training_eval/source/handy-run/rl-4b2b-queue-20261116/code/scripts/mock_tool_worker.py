@@ -18,16 +18,16 @@ def main():
     assert Path(request['row']['input']).is_file()
     state = Path(request['work']) / 'MOCK-recognized.json'
     name = request['tool']
-    if name == 'recog':
+    if name == 'segment':
         atomic_json(state, {'simulation_only': True})
         value = ['MOCK_OBJECT']
-    elif name == 'caption':
-        value = dict(caption='MOCK caption', grounding=dict(recognized_objects=['MOCK_OBJECT'],
+    elif name == 'narrate':
+        value = dict(narrate='MOCK narrate', grounding=dict(recognized_objects=['MOCK_OBJECT'],
                      scene_description='MOCK scene', question_relevant_entities=['MOCK_OBJECT'],
                      relevant_interactions=['MOCK interaction']))
     elif name == 'track':
         if not state.exists():
-            atomic_json(a.response, {'error': 'MOCK track requires recog first'})
+            atomic_json(a.response, {'error': 'MOCK track requires segment first'})
             raise SystemExit(1)
         value = dict(overall_description='MOCK tracking observation', transition_status='none')
     else:

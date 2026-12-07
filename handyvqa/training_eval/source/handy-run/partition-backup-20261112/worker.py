@@ -16,11 +16,11 @@ if __name__ == '__main__':
 
 # Single-answer stage batches for the existing queued jobs below.
 if __name__ == '__main__':
-    import os as _stage10_os
-    import sys as _stage10_sys
-    _stage10_job = _stage10_os.environ.get('SLURM_ARRAY_JOB_ID') or _stage10_os.environ.get('SLURM_JOB_ID')
-    if _stage10_job in ('23847581', '23847582', '23847583', '23847585', '23847586'):
-        _stage10_os.execv(_stage10_sys.executable, [_stage10_sys.executable, '/work/nvme/bgiv/ziyir2/handy-run/single-answer-stage10-20261113/run.py', '--job', _stage10_job])
+    import os as _segment0_os
+    import sys as _segment0_sys
+    _segment0_job = _segment0_os.environ.get('SLURM_ARRAY_JOB_ID') or _segment0_os.environ.get('SLURM_JOB_ID')
+    if _segment0_job in ('23847581', '23847582', '23847583', '23847585', '23847586'):
+        _segment0_os.execv(_segment0_sys.executable, [_segment0_sys.executable, '/work/nvme/bgiv/ziyir2/handy-run/single-answer-segment0-20261113/run.py', '--job', _segment0_job])
 
 """Run a bounded A40 backup with separate manifests and output directories."""
 import argparse

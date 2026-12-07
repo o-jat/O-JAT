@@ -3,8 +3,8 @@ import copy
 from pathlib import Path
 import unittest
 
-import build_sft_data as legacy
-import build_sft_data_summary as summary
+import build_orchestrator_enhance_data as legacy
+import build_orchestrator_enhance_data_summary as summary
 from task_data import atomic_text, dumps, loads, file_hash
 from test_distillation import Fixture, STATE
 
@@ -93,7 +93,7 @@ class SummaryBuilderTests(Fixture):
 
     def test_export_is_marked_lossy_and_sources_remain_unchanged(self):
         watched = [self.input, Path(legacy.__file__)]
-        watched += [Path(self.entry[key]) for key in ("obj_path", "stage1_path", "stage2_path", "report_path")]
+        watched += [Path(self.entry[key]) for key in ("obj_path", "segment_path", "track_path", "report_path")]
         before = {p: file_hash(p) for p in watched}
         original = self.root / "original.jsonl"
         result = summary.create_multi_round_dataset(self.input, self.output, original_output=original)

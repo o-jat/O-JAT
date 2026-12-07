@@ -56,19 +56,19 @@ def run_process(command, *, env, cwd, log, timeout):
 
 def check_config(config):
     missing = []
-    required = ('python', 'repo', 'graph_config', 'qwen_model', 'stage2_model', 'sam3_checkpoint',
+    required = ('python', 'repo', 'graph_config', 'qwen_model', 'track_model', 'sam3_checkpoint',
                 'sam2_checkpoint', 'cropformer_checkpoint', 'fcclip_checkpoint', 'clip_checkpoint')
     for key in required:
         path = config.get(key)
         if (not isinstance(path, str) or not Path(path).is_absolute()
-                or not (Path(path).is_dir() if key in ('repo', 'qwen_model', 'stage2_model') else Path(path).is_file())):
+                or not (Path(path).is_dir() if key in ('repo', 'qwen_model', 'track_model') else Path(path).is_file())):
             missing.append(f'{key}: missing absolute path {path!r}')
     if config.get('qwen_model') and not (Path(config['qwen_model']) / 'config.json').is_file():
         missing.append('qwen_model must be a complete local model')
-    if config.get('stage2_model') and not (Path(config['stage2_model']) / 'config.json').is_file():
-        missing.append('stage2_model must be a complete local model')
-    if config.get('stage2_model') == config.get('qwen_model'):
-        missing.append('Use a general instruction model for graph/caption/recognition, separate from stage2_model')
+    if config.get('track_model') and not (Path(config['track_model']) / 'config.json').is_file():
+        missing.append('track_model must be a complete local model')
+    if config.get('track_model') == config.get('qwen_model'):
+        missing.append('Use a general instruction model for graph/narrate/recognition, separate from track_model')
     timeout = config.get('timeout_seconds', 3600)
     for key in ('tracking_source_stride', 'state_change_sample_interval', 'grounding_frame_interval'):
         if key in config and (type(config[key]) is not int or config[key] < 1):

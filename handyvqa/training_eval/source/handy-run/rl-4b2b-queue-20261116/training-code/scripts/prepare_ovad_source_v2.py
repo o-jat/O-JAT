@@ -29,15 +29,15 @@ def prepare(source, target):
             'if not result["question_relevant_entities"] and os.environ.get("OVAD_BLIND_REQUIRED") != "1":')
     replace('task_tracking_guard.py', 'for _ in range(2):', 'for _ in range(1):')
     # Native bbox/object/tracking responses are parsed by their original
-    # callers. Caption/FPS likewise retains native CAPTION/FPS tags.
+    # callers. Narrate/FPS likewise retains native NARRATE/FPS tags.
     replace('pipeline.py', '''            from task_data import loads
-            value = loads(ask(prompt, image_paths or [], client=self.client, model=self.model, name="caption"))
-            if (not isinstance(value, dict) or set(value) != {"caption", "fps"}
-                    or not isinstance(value["caption"], str) or not value["caption"].strip()
+            value = loads(ask(prompt, image_paths or [], client=self.client, model=self.model, name="narrate"))
+            if (not isinstance(value, dict) or set(value) != {"narrate", "fps"}
+                    or not isinstance(value["narrate"], str) or not value["narrate"].strip()
                     or type(value["fps"]) is not int or not 2 <= value["fps"] <= 10):
-                raise ValueError("Expected a nonempty caption and an integer FPS from 2 to 10")
-            return f'<CAPTION>{value["caption"]}</CAPTION><FPS>{value["fps"]}</FPS>'
-''', '''            return ask(prompt, image_paths or [], client=self.client, model=self.model, name="caption")
+                raise ValueError("Expected a nonempty narrate and an integer FPS from 2 to 10")
+            return f'<NARRATE>{value["narrate"]}</NARRATE><FPS>{value["fps"]}</FPS>'
+''', '''            return ask(prompt, image_paths or [], client=self.client, model=self.model, name="narrate")
 ''')
     # Native tracking catches some ordinary observation exceptions. Escalate an
     # exhausted VLM budget immediately rather than continuing other frame calls.

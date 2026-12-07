@@ -57,19 +57,19 @@ class RuntimeTests(unittest.TestCase):
         import fcntl
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);routes=root/'routes.json';general=root/'general.lock';special=root/'special.lock'
-            cfg=dict(qwen_model=str(root/'general'),stage2_model=str(root/'specialist'))
-            atomic(routes,dict(models={cfg['qwen_model']:dict(lock=str(general)),cfg['stage2_model']:dict(lock=str(special))}))
+            cfg=dict(qwen_model=str(root/'general'),track_model=str(root/'specialist'))
+            atomic(routes,dict(models={cfg['qwen_model']:dict(lock=str(general)),cfg['track_model']:dict(lock=str(special))}))
             stage=StageModel(root,0,'GPU-0',cfg,str(routes),deadline=time.monotonic()+5)
             entered=threading.Event();finished=threading.Event()
             def wait_general():
-                with stage.locked('stage1'):entered.set()
+                with stage.locked('segment'):entered.set()
                 finished.set()
             with general.open('a+') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX)
                 worker=threading.Thread(target=wait_general);worker.start()
                 self.assertFalse(entered.wait(.2))
-                # Stage 2 remains usable while another lane owns general/CV work.
-                with stage.locked('stage2'):pass
+                # track remains usable while another lane owns general/CV work.
+                with stage.locked('track'):pass
                 fcntl.flock(lock,fcntl.LOCK_UN)
             self.assertTrue(finished.wait(2));worker.join()
 

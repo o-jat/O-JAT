@@ -59,7 +59,7 @@ def main():
    assert torch.isfinite(merged).all(),key
    state[key]=merged;used.add(key)
    del delta,merged
-  with tempfile.TemporaryDirectory(prefix='handy-stage2-',dir='/tmp') as temp:
+  with tempfile.TemporaryDirectory(prefix='handy-track-',dir='/tmp') as temp:
    local=Path(temp)/shard
    save_file(state,str(local),metadata={'format':'pt'})
    temporary=(T/shard).with_suffix('.copying')

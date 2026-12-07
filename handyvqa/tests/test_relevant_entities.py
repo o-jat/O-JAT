@@ -18,7 +18,7 @@ from TubeletGraph.vlm import prompt_vlm
 
 
 class RelevantSegmentationTests(unittest.TestCase):
-    def run_stage1(self, entities, scan=False):
+    def run_segment(self, entities, scan=False):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             frame = root / "frame.jpg"
@@ -56,23 +56,23 @@ class RelevantSegmentationTests(unittest.TestCase):
             native.adapter = types.SimpleNamespace(
                 tmp_prefix="test_relevant_", unique_stem=lambda p: "sample",
                 mask_dir=lambda *a: root / "mask", bbox_object_desc=None,
-                bbox_padding=None, max_instances=8, caption_style="generic",
+                bbox_padding=None, max_instances=8, narrate_style="generic",
                 grounding_objects=lambda *a: ["right hand", "pencil", "bottle"],
-                caption_objects=lambda objects: objects)
-            native._load_stage1_module = lambda: module
+                narrate_objects=lambda objects: objects)
+            native._load_segment_module = lambda: module
             native._get_segmenter = lambda: segmenter
             native._materialise_frames = lambda *a: [0]
             native._save_bbox_visualisation = Mock()
 
-            def select(frames, objects, caption):
+            def select(frames, objects, narrate):
                 calls.append(("select", list(objects)))
-                self.assertEqual(caption, "A hand holds a pencil.")
+                self.assertEqual(narrate, "A hand holds a pencil.")
                 return entities
 
             # Use task-owned temporary paths so successful native scratch does not persist.
             with patch.object(pipeline.tempfile, "mkdtemp", side_effect=[str(root / "scratch"), str(root / "extract")]), \
-                    patch.object(pipeline, "generate_caption_and_fps", return_value=("A hand holds a pencil.", 4)):
-                result = native.stage1_object_grounding("sample.mp4", {}, grounding_selector=select)
+                    patch.object(pipeline, "generate_narrate_and_fps", return_value=("A hand holds a pencil.", 4)):
+                result = native.segment_object_grounding("sample.mp4", {}, grounding_selector=select)
             if not entities:
                 self.assertFalse(result[2])
                 self.assertEqual([c[0] for c in calls], ["select"])
@@ -94,13 +94,13 @@ class RelevantSegmentationTests(unittest.TestCase):
                 self.assertNotIn("bottle", bbox_description)
 
     def test_only_related_entities_segmented_recognition_and_missing_targets_preserved(self):
-        self.run_stage1(["right hand", "pencil", "right hand"])
+        self.run_segment(["right hand", "pencil", "right hand"])
 
     def test_empty_selection_does_not_fall_back_to_all_objects(self):
-        self.run_stage1([])
+        self.run_segment([])
 
     def test_multi_frame_native_path_receives_selected_targets_and_coverage_policy(self):
-        self.run_stage1(["right hand", "pencil"], scan=True)
+        self.run_segment(["right hand", "pencil"], scan=True)
 
     def test_scan_prefers_entity_coverage_only_when_enabled(self):
         processor = types.SimpleNamespace(num_frames=2, get_frame_path=lambda i: f"frame_{i}.jpg")
@@ -202,8 +202,8 @@ class InstanceContextTests(unittest.TestCase):
     def test_new_policy_configuration_rejects_old_run(self):
         old = {"distillation": {"api": "responses"}}
         saved = resolve_run(old, "mock", "")
-        for key, value in [("stage1_target_policy", "question_relevant_v1"),
-                           ("stage2_instance_policy", "instance_focus_v1")]:
+        for key, value in [("segment_target_policy", "question_relevant_v1"),
+                           ("track_instance_policy", "instance_focus_v1")]:
             new = copy.deepcopy(old)
             new["distillation"][key] = value
             with self.assertRaisesRegex(ValueError, "new output directory"):

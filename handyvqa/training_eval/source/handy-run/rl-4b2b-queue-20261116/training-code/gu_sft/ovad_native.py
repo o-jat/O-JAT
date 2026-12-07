@@ -30,13 +30,13 @@ def execute(item, cfg, output):
     from task_data import read, write, file_hash
     from task_runtime import assert_no_errors
     from task_sampling import prepare_tracking_frames
-    from pipeline import _select_caption_frames
+    from pipeline import _select_narrate_frames
 
     row = public_row(item)
     context = output / 'context.json'
     write(context, dict(row=row, sample_dir=str(output), evaluation=True, api='chat',
                         max_output_tokens=cfg['distillation']['max_output_tokens']))
-    os.environ.update(OVAD_TASK_CONTEXT=str(context), OVAD_BLIND_REQUIRED='1', OVAD_TASK_STAGE='stage1',
+    os.environ.update(OVAD_TASK_CONTEXT=str(context), OVAD_BLIND_REQUIRED='1', OVAD_TASK_STAGE='segment',
                       OVAD_SAMPLE_INTERVAL=str(cfg['distillation']['sample_interval']))
     os.environ.pop('OVAD_FRAME_MAP', None)
     if file_hash(item['input']) != item['video_sha256']:
@@ -46,27 +46,27 @@ def execute(item, cfg, output):
     pipe.adapter.question_id = row['question_id']
     grounding = None
 
-    def targets(frames, objects, caption):
+    def targets(frames, objects, narrate):
         nonlocal grounding
-        grounding = select_grounding(row, frames, objects, caption)
+        grounding = select_grounding(row, frames, objects, narrate)
         return grounding['question_relevant_entities']
 
     initial, extra = grounding_scan_settings(cfg)
-    frames, mask, ok, indices, caption, fps, anchor = pipe.stage1_object_grounding(
+    frames, mask, ok, indices, narrate, fps, anchor = pipe.segment_object_grounding(
         item['input'], {}, grounding_selector=targets,
         num_scan_frames=initial, additional_scan_frames=extra)
-    if not ok or grounding is None or not caption:
+    if not ok or grounding is None or not narrate:
         assert_no_errors(output)
-        raise RuntimeError('Stage 1 failed: ' + str(pipe.last_stage1_failure))
+        raise RuntimeError('segment failed: ' + str(pipe.last_segment_failure))
     assert_no_errors(output)
     # Preserve decoded images alongside masks and tracking artifacts for audit.
     import shutil
     durable = output / 'frames'
     shutil.copytree(frames, durable)
     first = dict(frames_dir=str(durable), source_frame_indices=indices, mask_frame_id=anchor,
-                 mask_path=mask, recommended_fps=fps, grounding=grounding, caption=caption)
+                 mask_path=mask, recommended_fps=fps, grounding=grounding, narrate=narrate)
     write(output / 'grounding.json', first)
-    # Stage 1 is complete. Release SAM3 before the separate SAM2/CropFormer processes.
+    # segment is complete. Release SAM3 before the separate SAM2/CropFormer processes.
     pipe._sam3_segmenter = None
     gc.collect()
     torch.cuda.empty_cache()
@@ -75,22 +75,22 @@ def execute(item, cfg, output):
     cap.release()
     sampling, sampling_path = prepare_tracking_frames(output, row['question_id'], first,
                                                       cfg['distillation'], source_fps)
-    os.environ.update(OVAD_TASK_STAGE='stage2', OVAD_FRAME_MAP=str(sampling_path),
+    os.environ.update(OVAD_TASK_STAGE='track', OVAD_FRAME_MAP=str(sampling_path),
                       OVAD_SOURCE_FPS=str(source_fps),
-                      OVAD_STAGE1_METADATA=str(Path(mask).parent / 'segmentation_metadata.json'))
-    _, pred, _, _, ok = pipe.stage2_tracking(item['input'], sampling['frames_dir'], mask,
+                      OVAD_SEGMENT_METADATA=str(Path(mask).parent / 'segmentation_metadata.json'))
+    _, pred, _, _, ok = pipe.track_tracking(item['input'], sampling['frames_dir'], mask,
                                              sampling['native_fps'], sampling['mask_frame_id'])
     if not ok:
         assert_no_errors(output)
-        raise RuntimeError('Native Stage 2 failed; see worker.log')
+        raise RuntimeError('Native track failed; see worker.log')
     assert_no_errors(output)
     evidence = collect_tracking(pred, sampling)
-    images = _select_caption_frames(durable)
+    images = _select_narrate_frames(durable)
     state = stage_answer(prompts.STATE + prompts.TRACKING_QUALITY_RULES, 'state', row, images,
                          dict(grounding=grounding, **evidence))
     write(output / 'tracking.json', dict(**evidence, structured_state=state, frame_mapping=sampling))
-    os.environ['OVAD_TASK_STAGE'] = 'stage3'
-    final_evidence = dict(grounding=grounding, caption=caption, structured_state=state,
+    os.environ['OVAD_TASK_STAGE'] = 'orchestrator'
+    final_evidence = dict(grounding=grounding, narrate=narrate, structured_state=state,
                          **{k: evidence[k] for k in ('state_changes', 'identified_events')})
     final_evidence['tracking_quality'] = evidence.get('tracking_quality', [])
     answer = stage_answer(prompts.REPORT + prompts.TRACKING_QUALITY_RULES, 'report', row, images,
@@ -104,7 +104,7 @@ def execute(item, cfg, output):
                 or call.get('model') != os.environ['OVAD_VLM_MODEL']
                 or call.get('question_id') != row['question_id']):
             raise ValueError('Model-call audit failed: ' + str(path))
-    final_calls = list((output / 'vlm_responses/stage3').glob('final_answer_*.json'))
+    final_calls = list((output / 'vlm_responses/orchestrator').glob('final_answer_*.json'))
     if len(final_calls) != 1:
         raise ValueError('Expected exactly one final answer call')
     raw = read(final_calls[0])['response']

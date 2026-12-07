@@ -5,7 +5,9 @@ from pathlib import Path
 
 from TubeletGraph.vlm_response import loads as response_json
 
-STAGES = ("recog", "caption", "track", "answer")
+from .checkpoint_compat import normalize_tool_name
+
+STAGES = ("segment", "narrate", "track", "answer")
 
 
 def question_details(row):
@@ -79,17 +81,18 @@ def parse_action(text, option_count=None):
         return 'answer', validate_answer(value, option_count)
     if not isinstance(value, dict) or set(value) != {'name', 'arguments'}:
         raise ValueError('Tool must contain name and arguments')
-    name, args = value['name'], value['arguments']
-    if not isinstance(name, str) or name not in ('recog', 'caption', 'track') or not isinstance(args, dict):
+    name, args = normalize_tool_name(value['name']), value['arguments']
+    value = dict(value, name=name)
+    if not isinstance(name, str) or name not in ('segment', 'narrate', 'track') or not isinstance(args, dict):
         raise ValueError('Unknown tool or malformed arguments')
-    key = {'recog': 'num_scan_frames', 'caption': 'objects', 'track': 'fps'}[name]
+    key = {'segment': 'num_scan_frames', 'narrate': 'objects', 'track': 'fps'}[name]
     if set(args) != {key}:
         raise ValueError(f'{name} requires exactly the {key} argument')
     arg = args[key]
-    if name == 'caption':
+    if name == 'narrate':
         if not isinstance(arg, list) or any(not isinstance(x, str) or not x.strip() for x in arg):
-            raise ValueError('caption.objects must be a list of nonempty strings')
-    elif type(arg) is not int or (name == 'recog' and arg < 1) or (name == 'track' and not 2 <= arg <= 10):
+            raise ValueError('narrate.objects must be a list of nonempty strings')
+    elif type(arg) is not int or (name == 'segment' and arg < 1) or (name == 'track' and not 2 <= arg <= 10):
         raise ValueError('num_scan_frames must be a positive integer; fps must be an integer in [2,10]')
     return 'tool', value
 

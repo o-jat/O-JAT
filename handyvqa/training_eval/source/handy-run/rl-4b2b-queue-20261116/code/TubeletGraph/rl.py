@@ -19,7 +19,7 @@ from trl import GRPOConfig, GRPOTrainer
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-TOOL_ORDER = ["recog", "caption", "track"]
+TOOL_ORDER = ["segment", "narrate", "track"]
 REASONING_STEPS = [
     "###observation",
     "###expectation",
@@ -287,7 +287,7 @@ def _r_tool_sequence(c: str, last_tool: Optional[str]) -> float:
     except Exception:
         return 0.0
 
-    expected = {None: "recog", "recog": "caption", "caption": "track", "track": None}
+    expected = {None: "segment", "segment": "narrate", "narrate": "track", "track": None}
     exp = expected.get(last_tool)
     if exp is None:
         return 0.0

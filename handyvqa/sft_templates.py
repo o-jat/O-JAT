@@ -37,11 +37,11 @@ RECOG_TEMPLATES = (
     "I need to connect the question to entities that the video actually shows.",
     "I will start with recognition of the visible objects.",
 )
-CAPTION_TEMPLATES = (
+NARRATE_TEMPLATES = (
     "I need a scene description that places the recognized objects in context.",
     "I will request a description of the scene using the recognized objects.",
     "I need context beyond the object names before I assess the question.",
-    "I will use captioning to describe the scene around the recognized entities.",
+    "I will use narration to describe the scene around the recognized entities.",
     "I need a broad description of what the recognized objects are doing or showing.",
     "I will examine the scene context for the recognized objects.",
     "I need a description of the objects and their visible relationships.",
@@ -57,7 +57,7 @@ CAPTION_TEMPLATES = (
     "I need scene information that object recognition alone does not provide.",
     "I will request context for the recognized objects without assuming an unseen event.",
     "I need to connect the object list with the visible situation.",
-    "I will use captioning to establish context for further observations.",
+    "I will use narration to establish context for further observations.",
 )
 TRACK_TEMPLATES = (
     "I need observations across frames to assess the evidence relevant to the question.",
@@ -81,7 +81,7 @@ TRACK_TEMPLATES = (
     "I need to inspect the visible evidence over time before choosing an option.",
     "I will examine the tracked observations without assuming motion or a state change.",
 )
-TOOL_TEMPLATES = (RECOG_TEMPLATES, CAPTION_TEMPLATES, TRACK_TEMPLATES)
+TOOL_TEMPLATES = (RECOG_TEMPLATES, NARRATE_TEMPLATES, TRACK_TEMPLATES)
 
 # These specify evidence to seek, never observations or conclusions.
 TASK_FOCUS = {

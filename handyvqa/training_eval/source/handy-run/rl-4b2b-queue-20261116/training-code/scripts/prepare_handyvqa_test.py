@@ -277,7 +277,7 @@ def main():
         'test.official.jsonl: unchanged official annotations, verified against the Hugging Face LFS SHA-256.\n'
         'labels.json: all accepted zero-based answer indices, including 804 multi-answer questions.\n'
         'test_prompts.jsonl: training system/instruction template with no labels and empty histories.\n'
-        'These prompts start a tool rollout. gu_sft.infer --stage recog can check/generate the first turn;\n'
+        'These prompts start a tool rollout. gu_sft.infer --stage segment can check/generate the first turn;\n'
         'the current supplied-history infer/evaluate commands are not a complete official test runner.\n'
         'Do not fabricate tool histories or collapse answer_idx lists to one answer.\n'
         'Annotation mask references are preserved; mask image files are not included (not required for video QA).\n'

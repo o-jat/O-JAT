@@ -5,8 +5,8 @@ import subprocess
 import sys
 import unittest
 
-import build_sft_data as original
-import build_sft_data_summary as summary
+import build_orchestrator_enhance_data as original
+import build_orchestrator_enhance_data_summary as summary
 from sft_templates import FIXED_REASONS, TASK_FOCUS, TOOL_TEMPLATES, tool_reasons
 from task_data import atomic_text, dumps, loads
 from test_distillation import Fixture
@@ -65,7 +65,7 @@ class TemplateTests(unittest.TestCase):
     def test_selection_ignores_labels_and_future_evidence(self):
         row = {"question_id": "location_1", "question_type": "location"}
         changed = {**row, "answer_idx": [100], "options": ["PRIVATE"], "report": "PRIVATE",
-                   "structured_state": "PRIVATE", "final_response": "PRIVATE", "stage2_path": "PRIVATE"}
+                   "structured_state": "PRIVATE", "final_response": "PRIVATE", "track_path": "PRIVATE"}
         self.assertEqual(tool_reasons(row), tool_reasons(changed))
 
     def test_missing_and_unknown_task_types(self):
@@ -115,7 +115,7 @@ class TemplateBuilderTests(Fixture):
         first_entry = dict(self.entry)
         second_id = "state_0002"
         self.entry = {**self.entry, "question_id": second_id}
-        for key in ("obj_path", "stage1_path", "stage2_path", "report_path"):
+        for key in ("obj_path", "segment_path", "track_path", "report_path"):
             self.entry[key] = str(self.root / (second_id + "_" + Path(self.entry[key]).name))
         for value in (self.first, self.second, self.report):
             value["question_id"] = second_id

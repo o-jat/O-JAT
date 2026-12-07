@@ -19,7 +19,7 @@ from task_data import write
 from task_prompts import tracking_prompts
 from task_resume import resolve_run
 from task_runtime import parse_worker_response
-from task_tracking_guard import decode_mask, identify_with_review, identity_instructions, stage1_identity
+from task_tracking_guard import decode_mask, identify_with_review, identity_instructions, segment_identity
 from utils import bmask_to_rle
 from PIL import Image
 import yaml
@@ -105,8 +105,8 @@ class ScanTests(unittest.TestCase):
     def test_budget_validation(self):
         for initial, extra in [(0, 5), (5, -1), (True, 5), (5, 1.5)]:
             with self.assertRaises(ValueError):
-                grounding_scan_settings({'distillation': {'stage1_scan_policy': 'missing_targets_v1',
-                    'stage1_initial_scan_frames': initial, 'stage1_additional_scan_frames': extra}})
+                grounding_scan_settings({'distillation': {'segment_scan_policy': 'missing_targets_v1',
+                    'segment_initial_scan_frames': initial, 'segment_additional_scan_frames': extra}})
 
 
 class MaskTests(unittest.TestCase):
@@ -160,7 +160,7 @@ class MaskTests(unittest.TestCase):
 
 
 class IdentityTests(unittest.TestCase):
-    reference = {'instance_id': 'video_2', 'stage1_mask_id': 2, 'stage1_entity': 'right hand'}
+    reference = {'instance_id': 'video_2', 'segment_mask_id': 2, 'segment_entity': 'right hand'}
 
     def test_equivalent_names_do_not_require_string_equality(self):
         call = Mock(return_value=identification(name='human hand'))
@@ -204,16 +204,16 @@ class IdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name)/'metadata.json'
             write(path, {'tracking_targets': [{'mask_id': 3, 'entity': 'table'}, {'mask_id': 2, 'entity': 'hand'}]})
-            self.assertEqual(stage1_identity('video_2', path)['stage1_entity'], 'hand')
+            self.assertEqual(segment_identity('video_2', path)['segment_entity'], 'hand')
             with self.assertRaises(ValueError):
-                stage1_identity('video_9', path)
+                segment_identity('video_9', path)
 
     def test_new_policies_invalidate_old_configuration_without_code_hashes(self):
         old = {'distillation': {'api': 'responses'}}
         saved = resolve_run(old, 'mock', '')
-        for key, value in [('stage1_scan_policy', 'missing_targets_v1'),
-                           ('stage2_instance_policy', 'grounded_identity_v2'),
-                           ('stage2_mask_policy', 'nonempty_masks_v1')]:
+        for key, value in [('segment_scan_policy', 'missing_targets_v1'),
+                           ('track_instance_policy', 'grounded_identity_v2'),
+                           ('track_mask_policy', 'nonempty_masks_v1')]:
             new = copy.deepcopy(old)
             new['distillation'][key] = value
             with self.assertRaises(ValueError):
@@ -251,7 +251,7 @@ class WorkerIntegrationTests(unittest.TestCase):
                    'datasets': {'custom': {'image_dir': str(root/'images'), 'image_format': '*.png', 'fps': 30}},
                    'vlm': {'init_color_rgb': [245, 0, 150], 'query_color_rgb': [0, 245, 245],
                            'init_color_name': 'pink', 'query_color_name': 'cyan'},
-                   'distillation': {'stage2_instance_policy': 'grounded_identity_v2'}}
+                   'distillation': {'track_instance_policy': 'grounded_identity_v2'}}
             (root/'cfg.yaml').write_text(yaml.safe_dump(cfg))
             requests = []
             def ask(prompt, **kwargs):
@@ -259,9 +259,9 @@ class WorkerIntegrationTests(unittest.TestCase):
                 requests.append('\n'.join(texts))
                 self.assertIn('IDENTITY_STATUS:', requests[-1])
                 return identification(identity_status)
-            environment = {'OVAD_TASK_CONTEXT': 'mock-only', 'OVAD_TASK_STAGE': 'stage2',
+            environment = {'OVAD_TASK_CONTEXT': 'mock-only', 'OVAD_TASK_STAGE': 'track',
                            'OVAD_VLM_BACKBONE': 'openai', 'OVAD_VLM_MODEL': 'mock',
-                           'OVAD_STAGE1_METADATA': str(root/'metadata.json')}
+                           'OVAD_SEGMENT_METADATA': str(root/'metadata.json')}
             argv = ['prompt_vlm.py', '-c', str(root/'cfg.yaml'), '-p', 'custom-video-Ours', '--skip_state_change']
             with patch.dict(os.environ, environment), patch.object(sys, 'argv', argv), \
                  patch('openai.OpenAI'), patch('task_runtime.ask', side_effect=ask):

@@ -28,7 +28,7 @@ def select_positions(count, stride, anchor):
 
 
 def prepare_tracking_frames(output, qid, first, settings, source_fps):
-    """Preserve Stage 1 images. Create a separate, contiguous tracking sequence."""
+    """Preserve segment images. Create a separate, contiguous tracking sequence."""
     stride, interval = sampling_settings(settings)
     if not math.isfinite(source_fps) or source_fps <= 0:
         raise ValueError("The source FPS must be finite and positive")
@@ -38,7 +38,7 @@ def prepare_tracking_frames(output, qid, first, settings, source_fps):
     if (len(files) != len(indices) or not indices
             or any(type(i) is not int or i < 0 for i in indices)
             or any(a >= b for a, b in zip(indices, indices[1:]))):
-        raise ValueError("Stage 1 images do not match the source frame indices")
+        raise ValueError("segment images do not match the source frame indices")
     if len({p.suffix for p in files}) != 1:
         raise ValueError("All tracking images must use the same file extension")
     positions = select_positions(len(files), stride, first["mask_frame_id"])

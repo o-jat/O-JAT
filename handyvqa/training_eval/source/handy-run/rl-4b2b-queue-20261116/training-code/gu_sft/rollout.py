@@ -212,7 +212,7 @@ def tools_identity(config):
     return dict(code={name: sha256(repo / name) for name in names},
                 vendor_code={str(p.relative_to(vendor)): sha256(p) for p in vendor_files},
                 config_sha256=sha256(config['graph_config']), model=model_identity(config['qwen_model']),
-                stage2_model=model_identity(config['stage2_model']),
+                track_model=model_identity(config['track_model']),
                 tool_config_sha256=hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
                 weights={key: [Path(config[key]).stat().st_size, Path(config[key]).stat().st_mtime_ns]
                          for key in weights})

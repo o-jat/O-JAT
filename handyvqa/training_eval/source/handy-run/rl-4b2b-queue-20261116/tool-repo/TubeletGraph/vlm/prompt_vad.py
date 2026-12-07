@@ -2,8 +2,8 @@
 """
 prompt_vad.py - VLM-based Video Anomaly Detection with Chain-of-Thought Reasoning
 
-This script performs Stage 3 & 4 of the ST-VAD pipeline:
-- Stage 3: State change analysis and temporal pattern detection
+This script performs orchestrator & 4 of the ST-VAD pipeline:
+- orchestrator: State change analysis and temporal pattern detection
 - Stage 4: Chain-of-thought anomaly reasoning and classification
 
 The reasoning chain follows 6 steps:
@@ -144,7 +144,7 @@ class AnomalyReport:
     summary: str
     timestamp: str
     processing_time: float
-    caption: str
+    narrate: str
 
 
 # =============================================================================
@@ -513,7 +513,7 @@ def create_vlm_client(provider: str, api_key: Optional[str] = None, model: Optio
 
 SYSTEM_PROMPT_ANOMALY = """You are an expert anomaly detection system for industrial processes.
 You have access to object tracking data including object metadata (descriptions, materials, 
-initial states), video caption, and fine-grained state change events detected across video frames 
+initial states), video narrate, and fine-grained state change events detected across video frames
 and possible differences among objects within same frame.
 
 Your role is to:
@@ -571,11 +571,11 @@ appearance (shape, color, ...) and location should be included. Besides, any sus
 as normal reference should be excluded.
 3. If multiple objects of same type exist in frame, you can treat state of majority of them as normal 
 state, then the different ones should be abnormal.
-4. Should NOT about the inconsistency between caption and frames to be analyzed.
+4. Should NOT about the inconsistency between narrate and frames to be analyzed.
 5. Should NOT about repetitive operation since it is normal for quality check.
 
-VIDEO CAPTION (from video sampled frames):
-{caption}
+VIDEO NARRATE (from video sampled frames):
+{narrate}
 
 TRACKED OBJECTS (from automatic detection and tracking):
 {object_info}
@@ -583,7 +583,7 @@ TRACKED OBJECTS (from automatic detection and tracking):
 STATE CHANGES DETECTED (from object-centric state tracking):
 {state_changes}
 
-Follow this 6-step reasoning chain. Ground every step in the video caption, tracked object 
+Follow this 6-step reasoning chain. Ground every step in the video narrate, tracked object
 metadata and state change events provided above. When a normal reference video is available,
 use it to calibrate your expectations — differences between the test video and the normal 
 reference that are not explained by natural variation should be weighted as stronger anomaly evidence.
@@ -681,11 +681,11 @@ appearance (shape, color, ...) and location should be included. Besides, any sus
 as normal reference should be excluded.
 3. If multiple objects of same type exist in frame, you can treat state of majority of them as normal 
 state, then the different ones should be abnormal.
-4. Should NOT about the inconsistency between caption and frames to be analyzed.
+4. Should NOT about the inconsistency between narrate and frames to be analyzed.
 5. Should NOT about repetitive operation since it is normal for quality check.
 
-VIDEO CAPTION (from video sampled frames):
-{caption}
+VIDEO NARRATE (from video sampled frames):
+{narrate}
 
 TRACKED OBJECTS (from automatic detection and tracking):
 {object_info}
@@ -704,7 +704,7 @@ If you leak any direct information of the HINT and let people know about it, 100
 
 Here is the HINT of video-level and frame-level anomaly status: {hint_str}.
 
-Follow this 6-step reasoning chain. Ground every step in the video caption, tracked object 
+Follow this 6-step reasoning chain. Ground every step in the video narrate, tracked object
 metadata and state change events provided above. When a normal reference video is available,
 use it to calibrate your expectations — differences between the test video and the normal 
 reference that are not explained by natural variation should be weighted as stronger anomaly evidence.
@@ -788,9 +788,9 @@ Output your analysis as JSON:
 
 
 
-PROMPT_VISUAL_VERIFICATION = """Examine these caption and frames showing a potential anomaly. 
+PROMPT_VISUAL_VERIFICATION = """Examine these narrate and frames showing a potential anomaly.
 
-Video Caption: {caption}
+Video Narrate: {narrate}
 
 CLAIMED ANOMALY:
 Type: {anomaly_type}
@@ -798,23 +798,23 @@ Description: {anomaly_description}
 Affected objects: {affected_objects}
 
 INSTRUCTION:
-Based on the video caption and frames, verify if this CLAIMED ANOMALY is correct following these steps strictly:
+Based on the video narrate and frames, verify if this CLAIMED ANOMALY is correct following these steps strictly:
 1. Check the CLAIMED ANOMALY Type, if it requires comparison with normal reference (different / unexpected object appearance, location, ...), simply set "verified" to true.
-2. Otherwise, for CLAIMED ANOMALY Type focusing on single video, like material_anomaly, deformation_anomaly, process_anomaly, you should check video frames and captions, do you find direct evidence of the claimed anomaly in caption or frames? Do NOT analyze the consistency of caption and frames.
-3. Is the description accurate according to either caption or frames?
+2. Otherwise, for CLAIMED ANOMALY Type focusing on single video, like material_anomaly, deformation_anomaly, process_anomaly, you should check video frames and narrates, do you find direct evidence of the claimed anomaly in narrate or frames? Do NOT analyze the consistency of narrate and frames.
+3. Is the description accurate according to either narrate or frames?
 4. What is your confidence level?
 
 Output JSON:
 {{
   "verified": true/false,
   "confidence": 0.0-1.0,
-  "revised_description": "your description of what you conclude from comparing with caption or frames",
+  "revised_description": "your description of what you conclude from comparing with narrate or frames",
 }}"""
 
 
-PROMPT_VISUAL_VERIFICATION_HINT = """Examine these caption and frames showing a potential anomaly. 
+PROMPT_VISUAL_VERIFICATION_HINT = """Examine these narrate and frames showing a potential anomaly.
 
-Video Caption: {caption}
+Video Narrate: {narrate}
 
 CLAIMED ANOMALY:
 Type: {anomaly_type}
@@ -833,17 +833,17 @@ If you leak any direct information of the HINT and let people know about it, 100
 Here is the HINT of video-level and frame-level anomaly status: {hint_str}.
 
 INSTRUCTION:
-Based on the video caption and frames, verify if this CLAIMED ANOMALY is correct following these steps strictly:
+Based on the video narrate and frames, verify if this CLAIMED ANOMALY is correct following these steps strictly:
 1. Check the CLAIMED ANOMALY Type, if it requires comparison with normal reference (different / unexpected object appearance, location, ...), simply set "verified" to true.
-2. Otherwise, for CLAIMED ANOMALY Type focusing on single video, like material_anomaly, deformation_anomaly, process_anomaly, you should check video frames and captions, do you find direct evidence of the claimed anomaly in caption or frames? Do NOT analyze the consistency of caption and frames.
-3. Is the description accurate according to either caption or frames?
+2. Otherwise, for CLAIMED ANOMALY Type focusing on single video, like material_anomaly, deformation_anomaly, process_anomaly, you should check video frames and narrates, do you find direct evidence of the claimed anomaly in narrate or frames? Do NOT analyze the consistency of narrate and frames.
+3. Is the description accurate according to either narrate or frames?
 4. What is your confidence level?
 
 Output JSON:
 {{
   "verified": true/false,
   "confidence": 0.0-1.0,
-  "revised_description": "your description of what you conclude from comparing with caption or frames",
+  "revised_description": "your description of what you conclude from comparing with narrate or frames",
 }}"""
 
 
@@ -861,7 +861,7 @@ def load_prediction(prediction_dir: str, config: Dict) -> Dict:
     """
     Load TubeletGraph prediction results.
     
-    Stage 2 outputs per-object JSONs like {video}_{obj_id}.json containing:
+    track outputs per-object JSONs like {video}_{obj_id}.json containing:
       prediction, supix_masks, obj_info, state_change_events
     """
     pred_data = {
@@ -1139,9 +1139,9 @@ class AnomalyDetectionEngine:
         state_changes: List[StateChange],
         task_context: Optional[str] = None,
         frames: Optional[List[Tuple[int, Any]]] = None,
-        caption: Optional[str] = None,
+        narrate: Optional[str] = None,
         normal_frames: Optional[List[Tuple[int, Any]]] = None,
-        normal_caption: Optional[str] = None,
+        normal_narrate: Optional[str] = None,
         hint_str: Optional[str] = None,
     ) -> Dict:
         """Run the 6-step reasoning chain."""
@@ -1162,13 +1162,13 @@ Expected behavior: Controlled object manipulation without damage
 Normal patterns: Smooth state transitions, expected material behaviors
 Failure conditions: Unexpected deformation, material leakage, grip failures"""
         
-        # Build prompt — include normal reference caption if available
+        # Build prompt — include normal reference narrate if available
         if hint_str and len(hint_str) > 0:
             prompt = PROMPT_ANOMALY_REASONING_HINT.format(
                 task_context=task_context,
                 object_info=object_info_str,
                 state_changes=state_changes_str,
-                caption=caption,
+                narrate=narrate,
                 hint_str=hint_str,
             )
         else:
@@ -1176,7 +1176,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
                 task_context=task_context,
                 object_info=object_info_str,
                 state_changes=state_changes_str,
-                caption=caption,
+                narrate=narrate,
             )
         
         # Build interleaved image list
@@ -1211,7 +1211,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
 
         full_prompt = frame_label_note + prompt
 
-        print(f"[STAGE3 PROMPT] {full_prompt}")
+        print(f"[ORCHESTRATOR PROMPT] {full_prompt}")
 
         response = self.vlm_client.query(
             prompt=full_prompt,
@@ -1278,7 +1278,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
         self,
         anomalies: List[Dict],
         frames: List[Tuple[int, Any]],
-        caption: str,
+        narrate: str,
         hint_str: Optional[str] = None
     ) -> List[Dict]:
         """Verify detected anomalies with visual evidence."""
@@ -1319,7 +1319,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
                         anomaly_type=anomaly.get("anomaly_type", "unknown"),
                         anomaly_description=anomaly.get("description", ""),
                         affected_objects=affected_objs_str,
-                        caption=caption,
+                        narrate=narrate,
                         hint_str=hint_str,
                     )
                 else:
@@ -1327,7 +1327,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
                         anomaly_type=anomaly.get("anomaly_type", "unknown"),
                         anomaly_description=anomaly.get("description", ""),
                         affected_objects=affected_objs_str,
-                        caption=caption
+                        narrate=narrate
                     )
                 
                 try:
@@ -1371,9 +1371,9 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
         sample_interval: int = 10,
         task_context: Optional[str] = None,
         verify_visually: bool = True,
-        caption: Optional[str] = None,
+        narrate: Optional[str] = None,
         normal_video_path: Optional[str] = None,
-        normal_caption: Optional[str] = None,
+        normal_narrate: Optional[str] = None,
         hint_str: Optional[str] = None,
     ) -> AnomalyReport:
         """
@@ -1385,9 +1385,9 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
             sample_interval: Frame sampling interval
             task_context: Task description and expectations
             verify_visually: Whether to verify anomalies with visual evidence
-            caption: Temporal caption of the test video from Stage 1
+            narrate: Temporal narrate of the test video from segment
             normal_video_path: Path to a known-normal reference video/frame directory
-            normal_caption: Temporal caption of the normal reference video
+            normal_narrate: Temporal narrate of the normal reference video
             
         Returns:
             Complete AnomalyReport
@@ -1421,7 +1421,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
             state_changes,
             task_context,
             frames,
-            caption,
+            narrate,
             hint_str=hint_str
         )
         
@@ -1431,7 +1431,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
         # Visual verification if requested
         if verify_visually and frames and raw_anomalies:
             self.log("Verifying anomalies with visual evidence...")
-            raw_anomalies = self.verify_anomalies_visually(raw_anomalies, frames, caption=caption)
+            raw_anomalies = self.verify_anomalies_visually(raw_anomalies, frames, narrate=narrate)
         
         # Convert to DetectedAnomaly objects
         anomalies = []
@@ -1505,7 +1505,7 @@ Failure conditions: Unexpected deformation, material leakage, grip failures"""
             summary=summary,
             timestamp=datetime.now().isoformat(),
             processing_time=processing_time,
-            caption=caption or "",
+            narrate=narrate or "",
         )
         
         return report
@@ -1592,7 +1592,7 @@ def save_report_json(report: AnomalyReport, output_path: str):
     report_dict = {
         "video_name": report.video_name,
         "prediction_name": report.prediction_name,
-        "caption": report.caption,
+        "narrate": report.narrate,
         "anomaly_detected": report.anomaly_detected,
         "num_anomalies": report.num_anomalies,
         "overall_severity": report.overall_severity,
@@ -1654,7 +1654,7 @@ Examples:
     parser.add_argument('--normal_video_path', type=str, default=None,
                         help='Path to a known-normal reference video/frame directory for comparison')
     parser.add_argument('--detect_anomalies', action='store_true',
-                        help='Enable anomaly detection (Stage 3&4)')
+                        help='Enable anomaly detection (orchestrator&4)')
     parser.add_argument('--skip_state_change', action='store_true',
                         help='Skip state change analysis')
     parser.add_argument('--vlm', type=str, default='openai',
@@ -1664,11 +1664,11 @@ Examples:
                         help='Output directory for reports')
     parser.add_argument('-v', '--verbose', action='store_true',
                         help='Verbose output')
-    # for captioning
-    parser.add_argument('--caption', type=str, default='',
-                        help='Video Captioning (test video)')
-    parser.add_argument('--normal_caption', type=str, default='',
-                        help='Video Captioning for the normal reference video')
+    # for narration
+    parser.add_argument('--narrate', type=str, default='',
+                        help='Video Narration (test video)')
+    parser.add_argument('--normal_narrate', type=str, default='',
+                        help='Video Narration for the normal reference video')
     # for hint
     parser.add_argument('--hint_str', type=str, default='',
                         help='Hint string for the video anomaly status')
@@ -1728,9 +1728,9 @@ def main():
             video_path=args.video_path,
             sample_interval=args.sample_interval,
             verify_visually=args.video_path is not None,
-            caption=args.caption,
+            narrate=args.narrate,
             normal_video_path=args.normal_video_path or None,
-            normal_caption=args.normal_caption or None,
+            normal_narrate=args.normal_narrate or None,
             hint_str=args.hint_str or None,
         )
         

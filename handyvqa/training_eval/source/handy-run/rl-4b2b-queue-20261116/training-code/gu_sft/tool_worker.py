@@ -1,4 +1,4 @@
-"""Concrete recognition, local captioning, and TubeletGraph tracking tools."""
+"""Concrete recognition, local narration, and TubeletGraph tracking tools."""
 import argparse
 import importlib.util
 import json
@@ -203,16 +203,16 @@ def local_query(prompt, images=(), *, validate, audit_path, max_attempts=3,
             return value
 
 
-def stage2_frame_indices(count):
+def track_frame_indices(count):
     """Eight evenly spaced frames; repeat available frames for a short clip."""
     if count < 1:
-        raise ValueError('Stage-2 needs a nonempty video')
+        raise ValueError('track needs a nonempty video')
     return [round(i * (count - 1) / 7) for i in range(8)]
 
 
 def validate_state(value):
     if not isinstance(value, dict) or not isinstance(value.get('state_changes'), list):
-        raise ValueError('Stage-2 requires a state_changes list')
+        raise ValueError('track requires a state_changes list')
     for event in value['state_changes']:
         if not isinstance(event, dict) or not event:
             raise ValueError('Each state change must be a nonempty object')
@@ -238,7 +238,7 @@ def validate_structured_state(state):
 
 
 def state_observation(state):
-    """Model-free equivalent of build_sft_data_summary.py:overall_description."""
+    """Model-free equivalent of build_orchestrator_enhance_data_summary.py:overall_description."""
     validate_structured_state(state)
     parts = []
     for field, label in (('target_entity', 'Target'), ('state_before', 'Before'),
@@ -252,17 +252,17 @@ def state_observation(state):
     return dict(overall_description=' '.join(parts), transition_status=state['transition_status'])
 
 
-def stage2_observation(config, state, audit_path, *, question, graph_evidence, timing):
+def track_observation(config, state, audit_path, *, question, graph_evidence, timing):
     from qwen_manager import QwenSingleton
     if (not isinstance(state.get('objects'), list) or not state['objects']) and not (
             state.get('recognition_failure') or state.get('segmentation_skip_reason')):
-        raise ValueError('Stage-2 needs the recognized object list')
+        raise ValueError('track needs the recognized object list')
     object_evidence = state.get('recognition_failure') or state['objects']
-    indices = stage2_frame_indices(state['frame_count'])
+    indices = track_frame_indices(state['frame_count'])
     frames = [Path(state['frames']) / f'{i:07d}.jpg' for i in indices]
     # This is the model-card contract, not a claim to reproduce the unavailable
     # PhysAD_VQA_sft_planB.jsonl instruction verbatim. No QA labels/options enter it.
-    prompt = ('Inspect these eight video frames in chronological order and the Stage-1 object list. '
+    prompt = ('Inspect these eight video frames in chronological order and the segment object list. '
               'Describe object-centric state changes supported by the images. Preserve uncertainty; '
               'do not infer unseen events. Return only <state>{"state_changes": [...]}</state>. '
               'Write a compact event summary: merge repeated observations of the same transition '
@@ -273,11 +273,11 @@ def stage2_observation(config, state, audit_path, *, question, graph_evidence, t
               'Close the JSON and </state> tag within the output budget. '
               'Return an empty list when no changes are supported.\n'
               'Source frame indices in image order: ' + json.dumps(indices) + '\n'
-              'Source FPS: ' + str(state['source_fps']) + '\nStage-1 objects:\n'
+              'Source FPS: ' + str(state['source_fps']) + '\nsegment objects:\n'
               + json.dumps(object_evidence, ensure_ascii=False))
     QwenSingleton.release()
     previous = os.environ.get('QWEN_MODEL_PATH')
-    os.environ['QWEN_MODEL_PATH'] = config['stage2_model']
+    os.environ['QWEN_MODEL_PATH'] = config['track_model']
     try:
         native = local_query(prompt, frames, validate=validate_state, audit_path=audit_path,
                              protocol='state', max_new_tokens=4096, max_retry_tokens=8192,
@@ -334,14 +334,14 @@ def stage2_observation(config, state, audit_path, *, question, graph_evidence, t
         observation = dict(observation, parse_failures=failures)
     atomic_json(Path(audit_path).with_suffix('.structured-state.json'),
                 dict(structured_state=structured, observation=observation,
-                     conversion='build_sft_data_summary.overall_description'))
+                     conversion='build_orchestrator_enhance_data_summary.overall_description'))
     return observation
 
 
 def recognition(config, state, args, work):
     import numpy as np
     source = Path(config['repo']) / 'annotate/vlm_mask_grounded_org.py'
-    spec = importlib.util.spec_from_file_location('handy_stage1', source)
+    spec = importlib.util.spec_from_file_location('handy_segment', source)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     proc = mod.InputProcessor(state['frames'], None, frame_index=0)
@@ -352,7 +352,7 @@ def recognition(config, state, args, work):
                 'target_grounding', 'grounding_failure', 'segmentation_skip_reason'):
         state.pop(key, None)
     atomic_json(work / 'state.json', state)
-    prefix = work.parent / os.environ.get('HANDY_TOOL_CALL_ID', 'recog')
+    prefix = work.parent / os.environ.get('HANDY_TOOL_CALL_ID', 'segment')
     inventory_path = prefix.with_name(prefix.name + '.inventory.json')
     target_path = prefix.with_name(prefix.name + '.targets.json')
     try:
@@ -414,16 +414,16 @@ def recognition(config, state, args, work):
     return objects
 
 
-def validate_caption(value):
-    if not isinstance(value, dict) or not isinstance(value.get('caption'), str) or not value['caption'].strip():
-        raise ValueError('Caption model returned no valid caption')
+def validate_narrate(value):
+    if not isinstance(value, dict) or not isinstance(value.get('narrate'), str) or not value['narrate'].strip():
+        raise ValueError('Narrate model returned no valid narrate')
     g = value.get('grounding')
     if (not isinstance(g, dict) or not isinstance(g.get('scene_description'), str)
             or not g['scene_description'].strip()):
-        raise ValueError('Caption model returned invalid grounding')
+        raise ValueError('Narrate model returned invalid grounding')
     for key in ('recognized_objects', 'question_relevant_entities', 'relevant_interactions'):
         if not isinstance(g.get(key), list) or any(not isinstance(x, str) or not x.strip() for x in g[key]):
-            raise ValueError(f'Caption grounding has invalid {key}')
+            raise ValueError(f'Narrate grounding has invalid {key}')
 
 
 def validate_tracking(value):
@@ -434,18 +434,18 @@ def validate_tracking(value):
                          'transition_status equal to explicit, partial, or none')
 
 
-def caption(state, args, question, audit_path):
+def narrate(state, args, question, audit_path):
     # The tool model sees the same frame interval/size convention as the policy.
     frames = sorted(Path(state['frames']).glob('*.jpg'))[::10]
     value = local_query(
         'Describe only visible evidence; question/options guide attention but are not evidence. '
         'Preserve uncertainty. Do not choose an answer or infer unseen events. Return JSON with '
-        '"caption" (a nonempty factual temporal description) and "grounding" (an object containing '
+        '"narrate" (a nonempty factual temporal description) and "grounding" (an object containing '
         '"recognized_objects" (string list), "scene_description" (string), '
         '"question_relevant_entities" (string list), "relevant_interactions" (string list)).\n'
         + json.dumps(dict(question=question, objects=args['objects']), ensure_ascii=False), frames,
-        validate=validate_caption, audit_path=audit_path)
-    return value if is_parse_failure(value) else {'caption': value['caption'], 'grounding': value['grounding']}
+        validate=validate_narrate, audit_path=audit_path)
+    return value if is_parse_failure(value) else {'narrate': value['narrate'], 'grounding': value['grounding']}
 
 
 def graph_config(config, call_dir, fps):
@@ -500,9 +500,9 @@ def tracking(config, state, args, question, call_dir):
                            parse_failures=[failure] if failure else [],
                            state_analysis=dict(status='skipped', reason=state.get(
                                'segmentation_skip_reason', 'recognition_response_unavailable')))]
-            return stage2_observation(config, state, call_dir.parent.parent / (call_dir.name + '.query.json'),
+            return track_observation(config, state, call_dir.parent.parent / (call_dir.name + '.query.json'),
                                       question=question, graph_evidence=evidence, timing={})
-        raise ValueError('track requires a successful recog call with a usable segmentation')
+        raise ValueError('track requires a successful segment call with a usable segmentation')
     from eval.build_custom_dataset import create_custom_dataset
     repo = Path(config['repo'])
     fps = args['fps']
@@ -547,7 +547,7 @@ def tracking(config, state, args, question, call_dir):
     atomic_json(call_dir.parent.parent / (call_dir.name + '.evidence.json'), dict(evidence=evidence, timing=mapping))
     # Keep graph evidence for audit. The specialist independently observes pixels
     # in its trained modality instead of summarizing a text-only graph transcript.
-    return stage2_observation(config, state, call_dir.parent.parent / (call_dir.name + '.query.json'),
+    return track_observation(config, state, call_dir.parent.parent / (call_dir.name + '.query.json'),
                               question=question, graph_evidence=evidence, timing=mapping)
 
 
@@ -572,7 +572,7 @@ def execute(request):
     call_dir = work / request['call_id']
     call_dir.mkdir()
     os.chdir(call_dir)
-    if action['name'] == 'recog':
+    if action['name'] == 'segment':
         state['question'] = question
         # Clear stale state before invoking a model that may fail.
         for key in ('mask', 'mask_source_frame', 'objects', 'recognition_failure', 'segmentation_targets',
@@ -587,8 +587,8 @@ def execute(request):
                 raise
             result = dict(payload, status='failure')
             state['recognition_failure'] = result
-    elif action['name'] == 'caption':
-        result = caption(state, action['arguments'], question,
+    elif action['name'] == 'narrate':
+        result = narrate(state, action['arguments'], question,
                          work.parent / (call_dir.name + '.query.json'))
     else:
         result = tracking(config, state, action['arguments'], question, call_dir)

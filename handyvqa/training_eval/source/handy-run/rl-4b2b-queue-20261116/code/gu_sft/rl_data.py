@@ -35,9 +35,9 @@ def valid_tool_call(payload):
     if not isinstance(payload, dict) or not isinstance(payload.get("arguments"), dict):
         return False
     name, args = payload.get("name"), payload["arguments"]
-    if name == "recog":
+    if name == "segment":
         return set(args) == {"num_scan_frames"} and type(args["num_scan_frames"]) is int and args["num_scan_frames"] > 0
-    if name == "caption":
+    if name == "narrate":
         return (set(args) == {"objects"} and isinstance(args["objects"], list)
                 and all(isinstance(x, str) and x.strip() for x in args["objects"]))
     if name == "track":
@@ -46,10 +46,10 @@ def valid_tool_call(payload):
 
 
 def history_evidence(history):
-    """Validated observations from the fixed recog -> caption -> track history.
+    """Validated observations from the fixed segment -> narrate -> track history.
 
-    Recog has no prerequisites; caption needs recognized objects; track needs
-    recognized objects followed by a scene caption. This checks available
+    Recog has no prerequisites; narrate needs recognized objects; track needs
+    recognized objects followed by a scene narrate. This checks available
     recorded evidence, not whether an observation is visually true.
     """
     evidence = set()
@@ -64,12 +64,12 @@ def history_evidence(history):
             value = strict_json(raw)
         except (ValueError, TypeError):
             continue
-        if (tool["name"] == "recog" and isinstance(value, list) and value
+        if (tool["name"] == "segment" and isinstance(value, list) and value
                 and all(isinstance(x, str) and x.strip() for x in value)):
-            evidence.add("recog")
-        elif (tool["name"] == "caption" and "recog" in evidence and isinstance(value, dict)
-              and isinstance(value.get("caption"), str) and value["caption"].strip()):
-            evidence.add("caption")
+            evidence.add("segment")
+        elif (tool["name"] == "narrate" and "segment" in evidence and isinstance(value, dict)
+              and isinstance(value.get("narrate"), str) and value["narrate"].strip()):
+            evidence.add("narrate")
     return sorted(evidence)
 
 
@@ -84,7 +84,7 @@ def tool_reward(text, evidence, expected_tool, alpha1=0.4, alpha2=0.3,
         raise ValueError("Tool weights must be nonnegative and sum to at most one")
     if not 0 <= wrong_stage_reward < 1:
         raise ValueError("Wrong-stage tool reward must be in [0, 1)")
-    if expected_tool not in ("recog", "caption", "track"):
+    if expected_tool not in ("segment", "narrate", "track"):
         raise ValueError("Missing or invalid HandVQA expected_tool metadata")
     try:
         kind, payload = parse_action(text)
@@ -94,7 +94,7 @@ def tool_reward(text, evidence, expected_tool, alpha1=0.4, alpha2=0.3,
         return 0.0
     if payload["name"] != expected_tool:
         return float(wrong_stage_reward)
-    prerequisites = {"recog": set(), "caption": {"recog"}, "track": {"recog", "caption"}}
+    prerequisites = {"segment": set(), "narrate": {"segment"}, "track": {"segment", "narrate"}}
     name = payload.get("name")
     order = float(isinstance(name, str) and name in prerequisites
                   and prerequisites[name].issubset(set(evidence)))
@@ -139,17 +139,17 @@ def reward_selftest():
                       good.replace('"confidence":0.9', '"confidence":NaN')):
         assert answer_reward(malformed, 0, 5) == 0
     track = '<think>Need states.</think><tool>{"name":"track","arguments":{"fps":4}}</tool>'
-    assert abs(tool_reward(track, ["recog", "caption"], "track") - 1) < 1e-9
+    assert abs(tool_reward(track, ["segment", "narrate"], "track") - 1) < 1e-9
     assert abs(tool_reward(track, [], "track") - .7) < 1e-9
-    assert tool_reward(track.replace('"fps":4', '"fps":"4"'), ["recog", "caption"], "track") == 0
-    recog = '<think>Scan.</think><tool>{"name":"recog","arguments":{"num_scan_frames":1}}</tool>'
-    assert tool_reward(recog, [], "recog") == 1
-    assert tool_reward(recog.replace('</think>', '</think>assistant'), [], "recog") == 0
-    assert tool_reward(recog.split('</think>')[1], [], "recog") == 0
-    assert tool_reward(recog, ["recog"], "caption") == .2
-    assert tool_reward(recog, ["recog", "caption"], "track") == .2
+    assert tool_reward(track.replace('"fps":4', '"fps":"4"'), ["segment", "narrate"], "track") == 0
+    segment = '<think>Scan.</think><tool>{"name":"segment","arguments":{"num_scan_frames":1}}</tool>'
+    assert tool_reward(segment, [], "segment") == 1
+    assert tool_reward(segment.replace('</think>', '</think>assistant'), [], "segment") == 0
+    assert tool_reward(segment.split('</think>')[1], [], "segment") == 0
+    assert tool_reward(segment, ["segment"], "narrate") == .2
+    assert tool_reward(segment, ["segment", "narrate"], "track") == .2
     for malformed in ('<tool>[]</tool>', '<tool>{"name":[]}</tool>', '<tool>null</tool>'):
-        assert tool_reward(malformed, [], "recog") == 0
+        assert tool_reward(malformed, [], "segment") == 0
     print("HandVQA reward self-test passed")
 
 
@@ -196,7 +196,7 @@ def sample_questions(parsed, max_samples, answer_frac, seed, strategy="stratifie
     for group in ordered:
         answers.extend(e for e in group["rounds"].values() if e["turn_type"] == "answer")
     # Rotate the initial tool stage across questions, then visit each remaining
-    # stage. A small tool budget covers all transitions instead of only recog.
+    # stage. A small tool budget covers all transitions instead of only segment.
     for offset in range(3):
         for i, group in enumerate(ordered):
             entry = group["rounds"].get((i + offset) % 3)

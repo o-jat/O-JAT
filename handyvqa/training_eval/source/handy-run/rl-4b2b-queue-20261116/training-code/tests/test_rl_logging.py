@@ -15,12 +15,12 @@ from gu_sft.rl_trainer import HandVQAGRPOTrainer, freeze_visual_parameters
 
 def tool_row():
     return dict(task='handyvqa', question_id='q1', question_type='parts', turn_type='tool',
-                expected_tool='caption', tool_evidence=['recog'], gold_answer=None,
+                expected_tool='narrate', tool_evidence=['segment'], gold_answer=None,
                 option_count=None, images=[object()])
 
 
 def samples():
-    valid = '<think>Scan.</think><tool>{"name":"recog","arguments":{"num_scan_frames":1}}</tool>'
+    valid = '<think>Scan.</think><tool>{"name":"segment","arguments":{"num_scan_frames":1}}</tool>'
     texts = [valid]*4+[valid.replace('</think>', '</think>assistant')]*4
     prompt = [dict(role='user', content=[dict(type='image', image=object()), dict(type='text', text='Question')])]
     return [tool_row() for _ in texts], [prompt]*8, [[dict(role='assistant', content=s)] for s in texts], [[1, 2]]*8
@@ -72,9 +72,9 @@ class CompletionLoggingTests(unittest.TestCase):
             for row in saved:
                 self.assertAlmostEqual(reward_components(row['response'], row, row['reward_parameters'])['computed_reward'], row['reward'])
             summary = summarize_completions(scored, 8)
-            self.assertEqual(summary['caption']['parser_valid'], .5)
-            self.assertEqual(summary['caption']['stage_correct'], 0)
-            self.assertEqual(summary['caption']['zero_reward_variance'], 0)
+            self.assertEqual(summary['narrate']['parser_valid'], .5)
+            self.assertEqual(summary['narrate']['stage_correct'], 0)
+            self.assertEqual(summary['narrate']['zero_reward_variance'], 0)
             self.assertNotIn('option_correct', summary['all'])
 
     def test_reward_failure_keeps_the_raw_generation(self):
@@ -134,7 +134,7 @@ class CompletionLoggingTests(unittest.TestCase):
                     patch.object(GRPOTrainer, '_generate_and_score_completions', generate):
                 result = trainer._generate_and_score_completions(inputs)
             self.assertIs(result, expected)
-            self.assertEqual(trainer._metrics['train']['quality/caption/parser_valid'], [.5])
+            self.assertEqual(trainer._metrics['train']['quality/narrate/parser_valid'], [.5])
             self.assertEqual(len((Path(root)/'completions-rank0.jsonl').read_text().splitlines()), 8)
 
     def test_reward_journal_moves_cpu_weights_to_reward_device(self):

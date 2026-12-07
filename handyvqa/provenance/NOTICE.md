@@ -2,11 +2,12 @@
 
 Root data generation and evaluation sources were copied from the working O-VAD
 checkout. Source hashes before packaging are recorded in `import.json`.
-`training_eval/` is the unchanged content of the November 21 SFT/RL transfer;
-verify its original `SHA256SUMS` from inside that directory.
+`training_eval/` originated from the November 21 SFT/RL transfer and now uses
+O-JAT tool names. Its current `SHA256SUMS` verifies the maintained bundle;
+collection and import manifests retain the historical source hashes.
 
 The root CLI/configuration, portable video judge, documentation, and tests added
-for this repository are separate from that preserved deployment snapshot.
+for this repository are maintained alongside the adapted deployment sources.
 Documentation was translated into English after import; import hashes identify
 the original input files.
 `docs/SOURCE_README.md`, `docs/TEXT_JUDGE_REFERENCE.md`, and

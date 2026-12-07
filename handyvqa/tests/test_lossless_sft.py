@@ -5,10 +5,10 @@ import random
 import tempfile
 import unittest
 
-import build_sft_data as legacy
+import build_orchestrator_enhance_data as legacy
 import importlib.util
-if importlib.util.find_spec("build_sft_data_compacted") is not None:
-    import build_sft_data_compacted as compact
+if importlib.util.find_spec("build_orchestrator_enhance_data_compacted") is not None:
+    import build_orchestrator_enhance_data_compacted as compact
 else:
     compact = None
 from sft_lossless import ENCODING, RULE, compact_events, compact_samples, expand_events, transform_samples
@@ -132,7 +132,7 @@ class LosslessBuilderTests(Fixture):
 
     def test_both_exports_match_legacy_and_restore_without_stage_files(self):
         original_path, restored_path = self.root / "old.jsonl", self.root / "restored.jsonl"
-        watched = [Path(self.entry[key]) for key in ("obj_path", "stage1_path", "stage2_path", "report_path")]
+        watched = [Path(self.entry[key]) for key in ("obj_path", "segment_path", "track_path", "report_path")]
         watched += [self.input, Path(legacy.__file__)]
         before = {path: file_hash(path) for path in watched}
         result = compact.create_multi_round_dataset(self.input, self.output, original_output=original_path)
@@ -144,7 +144,7 @@ class LosslessBuilderTests(Fixture):
         self.assertLess(result["compact_bytes"], result["original_bytes"])
         self.assertEqual(before, {path: file_hash(path) for path in watched})
         # Restore has no dependency on source stages, the video, or the manifest.
-        Path(self.entry["stage2_path"]).unlink()
+        Path(self.entry["track_path"]).unlink()
         compact.restore_dataset(self.output, restored_path)
         self.assertEqual(restored_path.read_bytes(), original_path.read_bytes())
 

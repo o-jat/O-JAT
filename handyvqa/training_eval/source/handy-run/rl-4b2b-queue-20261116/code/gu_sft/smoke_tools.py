@@ -41,9 +41,9 @@ def main():
     old_alarm = signal.signal(signal.SIGALRM, expired)
     signal.alarm(args.timeout_seconds)
     try:
-        for name, arguments in (('recog', {'num_scan_frames': 5}), ('caption', None), ('track', {'fps': 3})):
+        for name, arguments in (('segment', {'num_scan_frames': 5}), ('narrate', None), ('track', {'fps': 3})):
             if arguments is None:
-                recognized = report['tools']['recog']['observation']
+                recognized = report['tools']['segment']['observation']
                 arguments = {'objects': recognized if isinstance(recognized, list) else []}
             start = time.monotonic()
             try:
@@ -63,12 +63,12 @@ def main():
                 if (audit.get('protocol') != 'state'
                         or len(audit.get('images', [])) != 8 or not audit.get('attempts')
                         or any(a.get('image_count') != 8 or not a.get('has_pixel_values')
-                               or a.get('model_path') != config['stage2_model'] for a in audit['attempts'])):
-                    raise ValueError('Stage-2 smoke did not verify eight visual inputs and native output')
-                report['stage2_visual_verified'] = bool(audit.get('passed'))
+                               or a.get('model_path') != config['track_model'] for a in audit['attempts'])):
+                    raise ValueError('track smoke did not verify eight visual inputs and native output')
+                report['track_visual_verified'] = bool(audit.get('passed'))
                 if not audit.get('passed'):
                     if not args.continue_on_response_error:
-                        raise ValueError('Stage-2 native response did not parse')
+                        raise ValueError('track native response did not parse')
                     report['parse_failures'].append(audit['failure'])
                 bridge_path = out / 'tool-003-track.query.structured-query.json'
                 bridge = json.loads(bridge_path.read_text())
@@ -82,7 +82,7 @@ def main():
                 if {k:v for k,v in observation.items() if k != 'parse_failures'} != state_observation(converted['structured_state']):
                     raise ValueError('Policy observation differs from the training summary conversion')
                 report['structured_state_bridge_verified'] = True
-            if name == 'recog' and not observation:
+            if name == 'segment' and not observation:
                 raise ValueError('Recognition returned no objects; cannot validate tracking')
         report['parse_failures'].extend(diagnostic_parse_failures(
             [str(path) for pattern in ('*.vlm', '*.state-change') for path in out.glob(pattern)]))

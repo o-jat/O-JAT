@@ -72,7 +72,7 @@ class EvaluationRuntime:
         self.root=Path(worker_dir)/'runtime';self.root.mkdir(parents=True,exist_ok=True)
         self.gpus=list(gpus);self.deadline=deadline;self.status=status
         self.tools_path=str(tools_config);self.tools=read(tools_config)
-        self.profile=choose_profile(gpus,hardware,devices,max(weights_size(self.tools['qwen_model']),weights_size(self.tools['stage2_model'])))
+        self.profile=choose_profile(gpus,hardware,devices,max(weights_size(self.tools['qwen_model']),weights_size(self.tools['track_model'])))
         if policy_workers is not None:
             if not policy_models:raise ValueError('Policy models required for worker admission')
             self.profile=admit_policy_workers(self.profile,devices,policy_workers,max(weights_size(p) for p in policy_models))
@@ -107,7 +107,7 @@ class EvaluationRuntime:
             if self.profile['mode']=='dual_resident':
                 routes={};loading=[]
                 try:
-                    for name,key in [('general','qwen_model'),('specialist','stage2_model')]:
+                    for name,key in [('general','qwen_model'),('specialist','track_model')]:
                         group=self.profile[name];ready=self.root/(name+'.ready.json')
                         env=dict(os.environ,CUDA_VISIBLE_DEVICES=','.join(group['gpus']),
                                  HANDY_MODEL_RESERVES_GIB=json.dumps(group['reserves_gib']))

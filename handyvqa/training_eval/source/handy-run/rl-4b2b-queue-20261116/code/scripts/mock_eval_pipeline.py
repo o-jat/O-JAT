@@ -122,7 +122,7 @@ def parse_case(name, raw, option_count=3):
     if name == 'policy_action':
         return list(runner.parse_action(raw, option_count))
     validators = dict(native_state=worker.validate_state, structured_state=worker.validate_structured_state,
-                      caption=worker.validate_caption, tracking_observation=worker.validate_tracking)
+                      narrate=worker.validate_narrate, tracking_observation=worker.validate_tracking)
     if name not in validators:
         raise ValueError('Unknown parser fixture: '+name)
     value = parsers.parse_state_response(raw) if name=='native_state' else parsers.parse_json_response(raw)
@@ -196,7 +196,7 @@ class JSONBackend(ProcessToolBackend):
         self.query_count = 0
         self.video = video
         self.state = dict(frames=str(self.work/'JSON-frames'), frame_count=video['frame_count'], source_fps=video['source_fps'])
-        self.config = dict(keep_artifacts=False, qwen_model='/MOCK/general-32B', stage2_model='/MOCK/stage2-32B')
+        self.config = dict(keep_artifacts=False, qwen_model='/MOCK/general-32B', track_model='/MOCK/track-32B')
         self.graph = graph_functions()
         self.prompts = self.graph['get_enhanced_message_prompts']('red','blue',hint_str='')
         self.graph['call_vlm'] = self.graph_generate
@@ -233,7 +233,7 @@ class JSONBackend(ProcessToolBackend):
         return item['raw']
 
     def local_generate(self, messages, max_new_tokens):
-        stage = ('native_state' if os.environ['QWEN_MODEL_PATH']==self.config['stage2_model']
+        stage = ('native_state' if os.environ['QWEN_MODEL_PATH']==self.config['track_model']
                  else self.query_stage)
         item = self.next_response(stage)
         self.query_count += 1
@@ -277,7 +277,7 @@ class JSONBackend(ProcessToolBackend):
 
     def track(self, stem):
         if not self.state.get('objects'):
-            raise ValueError('track requires a successful recog call with a usable segmentation')
+            raise ValueError('track requires a successful segment call with a usable segmentation')
         info = self.graph_query('identification', parsers.parse_identification, [0])
         self.graph_stage = 'state_change'
         events = self.graph['detect_state_changes'](
@@ -298,7 +298,7 @@ class JSONBackend(ProcessToolBackend):
                          state_changes=events, frame_check=frame_check)]
         save(self.directory/(stem+'.evidence.json'), dict(simulation_only=True,evidence=evidence))
         self.query_stage = 'structured_state'
-        observation = worker.stage2_observation(self.config,self.state,self.directory/(stem+'.query.json'),
+        observation = worker.track_observation(self.config,self.state,self.directory/(stem+'.query.json'),
             question=self.question,graph_evidence=evidence,timing=self.mapping)
         worker.validate_tracking(observation)
         converted = json.loads((self.directory/(stem+'.query.structured-state.json')).read_text())
@@ -324,10 +324,10 @@ class JSONBackend(ProcessToolBackend):
                     HANDY_STATE_CHANGE_LOG_DIR=str(self.directory/(stem+'.state-change')), HANDY_FRAME_MAPPING=''), \
                  patch.object(Image,'open',side_effect=JSONImage), patch.object(Path,'glob',frame_glob), \
                  patch.object(worker,'_generate_local',side_effect=self.local_generate):
-                if name=='recog':
+                if name=='segment':
                     diagnostic = StateChangeDiagnostic(self.directory/(stem+'.vlm'),
                         dict(sample_id=self.row['question_id'],tool_name=name,model_name='MOCK/recognition',simulation_only=True))
-                    raw = self.next_response('recog')['raw']
+                    raw = self.next_response('segment')['raw']
                     diagnostic.receive(raw)
                     try:
                         value = self.checked_parser(parsers.parse_objects)(raw)
@@ -336,9 +336,9 @@ class JSONBackend(ProcessToolBackend):
                         raise
                     diagnostic.parsed(value)
                     self.state['objects'] = value
-                elif name=='caption':
-                    self.query_stage = 'caption'
-                    value = worker.caption(self.state,arguments,self.question,self.directory/(stem+'.query.json'))
+                elif name=='narrate':
+                    self.query_stage = 'narrate'
+                    value = worker.narrate(self.state,arguments,self.question,self.directory/(stem+'.query.json'))
                 elif name=='track':
                     value = self.track(stem)
                 else:
@@ -399,14 +399,14 @@ def workflow(case, defaults, row, directory):
     summary['diagnostic_records_retained'] = len(diagnostics)
     summary['raw_response_failure_records'] = sum(r['status']=='parse_error' and isinstance(r.get('raw_response'),str)
                                                 for r in diagnostics)
-    stages = ('recog','identification','state_change','frame_check','object_action','interaction')
+    stages = ('segment','identification','state_change','frame_check','object_action','interaction')
     def used_raw(stage):
         return [item if isinstance(item,str) else item['raw'] for item in backend.responses.get(stage,[])[:backend.used[stage]]]
     summary['all_graph_raw_responses_preserved'] = (Counter(r.get('raw_response') for r in diagnostics)
         == Counter(raw for stage in stages for raw in used_raw(stage)))
     query_audits = [json.loads(p.read_text()) for p in directory.glob('*.query*.json')]
     summary['all_query_raw_responses_preserved'] = (Counter(a['raw'] for audit in query_audits for a in audit.get('attempts',[]))
-        == Counter(raw for stage in ('caption','native_state','structured_state') for raw in used_raw(stage)))
+        == Counter(raw for stage in ('narrate','native_state','structured_state') for raw in used_raw(stage)))
     summary['recovered_errors_rejected_by_smoke_gate'] = structural_smoke_accepts == (
         actual['valid'] and actual['stop_reason']=='final_answer' and not actual['tool_errors'] and not actual['format_errors'])
     summary['expected_observation_verified'] = True

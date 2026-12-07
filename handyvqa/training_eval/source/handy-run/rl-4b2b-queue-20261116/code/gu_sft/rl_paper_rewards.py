@@ -6,7 +6,7 @@ from .data import parse_action
 from .rl_data import format_reward, valid_tool_call
 from .rl_judge import judge_input,validate_receipt
 
-PREREQUISITES = {'recog':set(),'caption':{'recog'},'track':{'recog','caption'}}
+PREREQUISITES = {'segment':set(),'narrate':{'segment'},'track':{'segment','narrate'}}
 
 
 def tool_components(text,evidence):
@@ -95,14 +95,14 @@ def paper_reward_components(text,row,parameters):
 
 
 def paper_reward_selftest():
-    recog = '<think>Scan.</think><tool>{"name":"recog","arguments":{"num_scan_frames":1}}</tool>'
+    segment = '<think>Scan.</think><tool>{"name":"segment","arguments":{"num_scan_frames":1}}</tool>'
     track = '<think>Track.</think><tool>{"name":"track","arguments":{"fps":4}}</tool>'
-    assert math.isclose(tool_score(recog,[]),1.)
+    assert math.isclose(tool_score(segment,[]),1.)
     assert math.isclose(tool_score(track,[]),.7)
-    assert math.isclose(tool_score(track,['recog','caption']),1.)
-    assert math.isclose(tool_score(track.replace('"fps":4','"fps":"4"'),['recog','caption']),.7)
+    assert math.isclose(tool_score(track,['segment','narrate']),1.)
+    assert math.isclose(tool_score(track.replace('"fps":4','"fps":"4"'),['segment','narrate']),.7)
     assert math.isclose(tool_score('<think>Think.</think><tool>{broken}</tool>',[]),.4)
-    assert math.isclose(tool_score(recog.replace('<think>Scan.</think>',''),[]),.6)
+    assert math.isclose(tool_score(segment.replace('<think>Scan.</think>',''),[]),.6)
     answer = '<think>Evidence.</think><answer>{"report":"A ball is on the table.","answer":1,"confidence":0.9}</answer>'
     assert answer_payload(answer,2)['report']=='A ball is on the table.'
     assert answer_payload(answer.replace('<think>Evidence.</think>',''),2) is None

@@ -67,7 +67,7 @@ def prepare_validation(source, output, training_files, ffmpeg_dir, workers=2):
     write_jsonl(staging/'test_prompts.jsonl',prompts)
     write_jsonl(staging/'media_manifest.jsonl',media)
     write_json(staging/'labels.json',{q['question_id']:q['answer_idx'] for q in rows})
-    read_prompts(staging/'test_prompts.jsonl',stage='recog',check_media=True)
+    read_prompts(staging/'test_prompts.jsonl',stage='segment',check_media=True)
     manifest=dict(status='complete',dataset_split='val',subset='all_answers',source=str(source),
                   annotation_provenance=provenance,source_questions=len(rows),retained_questions=len(rows),
                   categories=dict(Counter(q['question_type'] for q in rows)),

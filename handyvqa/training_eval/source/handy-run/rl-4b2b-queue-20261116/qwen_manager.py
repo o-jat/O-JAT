@@ -26,7 +26,7 @@ class QwenSingleton:
     _model = None
     _processor = None
     _memory_plan = None
-    # Full model exported by scripts/merge_stage2_adapter.py, not an adapter repo.
+    # Full model exported by scripts/merge_track_adapter.py, not an adapter repo.
     _model_id = "/scratch/ziyir2/GU_SFT/models/Qwen3-VL-32B-stage2-SFT-merged"
 
     @classmethod
@@ -46,7 +46,7 @@ class QwenSingleton:
             if model_id.startswith("/") and not os.path.isfile(os.path.join(model_id, "config.json")):
                 raise FileNotFoundError(
                     f"Full model not found at {model_id}. "
-                    "Run scripts/merge_stage2_adapter.py first, or set QWEN_MODEL_PATH "
+                    "Run scripts/merge_track_adapter.py first, or set QWEN_MODEL_PATH "
                     "to a complete merged model directory."
                 )
             print(f"Loading Qwen model: {model_id}")

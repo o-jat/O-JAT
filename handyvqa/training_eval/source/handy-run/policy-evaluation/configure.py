@@ -9,13 +9,13 @@ ROOT = Path(__file__).resolve().parent
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    for key in ('policy-model', 'test-dir', 'qwen-model', 'stage2-model', 'tool-weights', 'worker-python', 'output'):
+    for key in ('policy-model', 'test-dir', 'qwen-model', 'track-model', 'tool-weights', 'worker-python', 'output'):
         p.add_argument('--'+key, required=True, type=Path)
     args = p.parse_args()
     tools = json.loads((ROOT/'config/tools.original.json').read_text())
     tools.update(python=str(args.worker_python.absolute()), repo=str(ROOT/'code/TubeletGraph'),
                  thirdparty_root=str(ROOT/'thirdparty'), graph_config=str(ROOT/'config/graph-config.yaml'),
-                 qwen_model=str(args.qwen_model.resolve()), stage2_model=str(args.stage2_model.resolve()),
+                 qwen_model=str(args.qwen_model.resolve()), track_model=str(args.track_model.resolve()),
                  state_change_cache_dir=str(args.output.resolve().parent/'state-change-cache'))
     for key in ('sam3_checkpoint','sam2_checkpoint','cropformer_checkpoint','fcclip_checkpoint','clip_checkpoint'):
         tools[key] = str(args.tool_weights.resolve()/Path(tools[key]).name)

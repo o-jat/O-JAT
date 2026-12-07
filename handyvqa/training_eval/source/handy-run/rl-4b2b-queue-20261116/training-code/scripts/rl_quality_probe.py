@@ -39,7 +39,7 @@ def legacy_tool_reward(source):
 
 
 def metadata(row):
-    stage = row.get('_stage') or ('recog', 'caption', 'track', 'answer')[len(row['history'])]
+    stage = row.get('_stage') or ('segment', 'narrate', 'track', 'answer')[len(row['history'])]
     gold, count = answer_metadata(row) if stage == 'answer' else (None, None)
     return dict(question_id=row['question_id'], stage=stage, gold_answer=gold,
                 option_count=count, tool_evidence=history_evidence(row['history']))
@@ -76,7 +76,7 @@ def response_metrics(text, info, old_tool_reward):
 
 def summarize(records):
     result = {}
-    for stage in ('all', 'recog', 'caption', 'track', 'answer'):
+    for stage in ('all', 'segment', 'narrate', 'track', 'answer'):
         rows = [r for r in records if stage == 'all' or r['stage'] == stage]
         if not rows:
             continue

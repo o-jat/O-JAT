@@ -931,7 +931,7 @@ if __name__ == "__main__":
             obj_info[prompt_obj_idx] = identified
 
         # =====================================================================
-        # Stage 1: Detect state changes (NEW - even without new objects)
+        # segment: Detect state changes (NEW - even without new objects)
         # =====================================================================
         if not args.skip_state_change and identified_object(obj_info.get(prompt_obj_idx)):
             html_writer.add_heading('State Change Detection', level=2)
@@ -963,7 +963,7 @@ if __name__ == "__main__":
             pred_data['state_analysis'] = dict(status='skipped', reason='object_identity_unavailable')
 
         # =====================================================================
-        # Stage 2: Analyze newly appearing objects (original functionality)
+        # track: Analyze newly appearing objects (original functionality)
         # =====================================================================
         if not valid_object_mask(init_mask):
             html_writer.add_text('New-object analysis unavailable: initial object mask is missing or invalid.')
@@ -1042,7 +1042,7 @@ if __name__ == "__main__":
                                         object_start_frame_idx=int(first_obj_frame))
 
         # =====================================================================
-        # Stage 3: Interaction analysis between objects
+        # orchestrator: Interaction analysis between objects
         # =====================================================================
         all_obj_ids = list(set([prompt_obj_idx] + list(track_starts.keys())))
         

@@ -72,7 +72,7 @@ def read_route(model_path):
 def rpc_module():
     global _rpc
     if _rpc is None:
-        spec = importlib.util.spec_from_file_location('_handy_stage1_rpc', D/'resident_qwen.py')
+        spec = importlib.util.spec_from_file_location('_handy_segment_rpc', D/'resident_qwen.py')
         _rpc = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_rpc)
     return _rpc

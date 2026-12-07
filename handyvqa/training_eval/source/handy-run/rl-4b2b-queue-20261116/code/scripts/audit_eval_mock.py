@@ -18,7 +18,7 @@ GROUPS = {
     'data_filter_selection_and_scoring': ['test_prepare_test','test_test_set','test_eval_domains'],
     'policy_prompt_and_action_loop': ['test_inference','test_rollout'],
     'actual_prompts_and_all_response_parsers': ['test_prompt_parser_contracts','test_vlm_response','test_state_change_response'],
-    'caption_and_json_retry_diagnostics': ['test_tool_json'],
+    'narrate_and_json_retry_diagnostics': ['test_tool_json'],
     'actual_worker_and_policy_boundaries': ['test_eval_worker_boundaries'],
     'downstream_bridge_final_extraction_and_interruptions': ['test_eval_downstream'],
     'timeouts_and_merge': ['test_eval_preparation'],

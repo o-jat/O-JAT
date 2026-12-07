@@ -104,7 +104,7 @@ def prepare(source, output, balanced_total=None, seed=42, *, domain_total=None,
             raise ValueError(f"Prompt metadata mismatch: {q['question_id']}")
         if labels[q["question_id"]] != q["answer_idx"]:
             raise ValueError(f"Label mismatch: {q['question_id']}")
-    read_prompts(source / "test_prompts.jsonl", stage="recog", check_media=True)
+    read_prompts(source / "test_prompts.jsonl", stage="segment", check_media=True)
     kept = [q for q in questions if keep_multiple_answers or len(q["answer_idx"]) == 1]
     if not kept:
         raise ValueError("No single-answer questions remain")

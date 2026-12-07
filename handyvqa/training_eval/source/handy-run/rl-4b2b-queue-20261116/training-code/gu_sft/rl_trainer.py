@@ -286,8 +286,8 @@ def reference_config(config, model_config):
         text = getattr(model_config, "text_config", model_config)
         hidden = text.hidden_size
         for key, value in dict(reduce_bucket_size=hidden * hidden,
-                               stage3_prefetch_bucket_size=int(.9 * hidden * hidden),
-                               stage3_param_persistence_threshold=10 * hidden).items():
+                               orchestrator_prefetch_bucket_size=int(.9 * hidden * hidden),
+                               orchestrator_param_persistence_threshold=10 * hidden).items():
             if zero.get(key) == "auto":
                 zero[key] = value
     return result

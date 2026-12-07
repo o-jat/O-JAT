@@ -26,7 +26,7 @@ def verify(report_path, config):
     report = json.loads(Path(report_path).read_text())
     if report.get('passed') is not True or report.get('signature') != signature(config):
         raise ValueError('GPU preflight failed or code/config changed after validation')
-    if report.get('tool_order') != ['recog', 'track', 'caption'] or not report.get('device_map_load_passed'):
+    if report.get('tool_order') != ['segment', 'track', 'narrate'] or not report.get('device_map_load_passed'):
         raise ValueError('Incomplete actual-model/tool startup verification')
 
 
@@ -91,17 +91,17 @@ def main():
         backend = ProcessToolBackend(dict(config, keep_artifacts=True), row, smoke, args.tool_gpu)
         deadline = time.monotonic() + 3600
         objects = None
-        for name in ['recog', 'track', 'caption']:
-            arguments = {'num_scan_frames': 1} if name == 'recog' else {'fps': 3} if name == 'track' else {'objects': objects}
+        for name in ['segment', 'track', 'narrate']:
+            arguments = {'num_scan_frames': 1} if name == 'segment' else {'fps': 3} if name == 'track' else {'objects': objects}
             observation = backend.call(name, arguments, deadline=deadline)
             report['tool_order'].append(name)
             if isinstance(observation, dict) and (observation.get('status') == 'failure' or observation.get('parse_failures')):
                 raise RuntimeError(f'{name} smoke failed: {observation}')
-            if name == 'recog':
+            if name == 'segment':
                 objects = observation
                 state = json.loads((backend.work/'state.json').read_text())
                 if not objects or not state.get('mask'):
-                    raise RuntimeError('recog smoke did not produce a usable mask')
+                    raise RuntimeError('segment smoke did not produce a usable mask')
         report['passed'] = True
     except BaseException as exc:
         report['error'] = f'{type(exc).__name__}: {exc}'

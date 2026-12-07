@@ -107,7 +107,7 @@ def _video_to_frame_paths(video_path: Path, max_frames: int,
         paths.append(str(p))
     return paths
 
-TOOL_ORDER = ["recog", "caption", "track"]
+TOOL_ORDER = ["segment", "narrate", "track"]
 REASONING_STEPS = [
     "###observation",
     "###expectation",
@@ -338,11 +338,11 @@ def _stratified_sample(parsed: List[Dict[str, Any]], max_samples: int,
             progressed = False
             for rec in order:
                 # For tool rows, cycle the round index across successive picks so
-                # the budget covers all three transitions (None->recog,
-                # recog->caption, caption->track) in equal thirds. Taking
+                # the budget covers all three transitions (None->segment,
+                # segment->narrate, narrate->track) in equal thirds. Taking
                 # round_idx 0 from every video first -- as this loop used to --
                 # spends the whole budget on round A, so `_r_tool_sequence` only
-                # ever trains "start with recog" and the successor rule is never
+                # ever trains "start with segment" and the successor rule is never
                 # exercised. Answer rows have one round per video, so they are
                 # unaffected.
                 r_idx = (base + slot % 3) if pool == "tool" else base
@@ -575,7 +575,7 @@ def _r_tool_sequence(c: str, last_tool: Optional[str]) -> float:
     except Exception:
         return 0.0
 
-    expected = {None: "recog", "recog": "caption", "caption": "track", "track": None}
+    expected = {None: "segment", "segment": "narrate", "narrate": "track", "track": None}
     exp = expected.get(last_tool)
     if exp is None:
         return 0.0
@@ -665,7 +665,7 @@ def _r_video_level(c: str, gt_output: str, gt_context: str = "") -> float:
 # ---------------------------------------------------------------------------
 #
 # Run #2's `_r_anomaly_type` scored the completion against `gt_output` -- the
-# SFT jsonl's answer JSON, whose labels are the OVAD Stage-3 reasoner's OWN
+# SFT jsonl's answer JSON, whose labels are the OVAD orchestrator reasoner's OWN
 # taxonomy (31 values: manipulation_failure 953, process_anomaly 626,
 # material_anomaly 68, ...). `eval_general.py` scores against
 # `PhysAD_VQA.jsonl["context"]`, the DATASET taxonomy (39 values: leakage,

@@ -147,7 +147,7 @@ def main():
                                     "prompt_tokens": distribution([s["prompt_tokens"] for s in stats]),
                                     "target_tokens": distribution([s["target_tokens"] for s in stats]),
                                     "by_stage": {stage: distribution([s["tokens"] for s in stats if s["stage"] == stage])
-                                                 for stage in ("recog", "caption", "track", "answer")},
+                                                 for stage in ("segment", "narrate", "track", "answer")},
                                     "samples": stats}
             print(mode, split, lengths[mode][split]["tokens"], flush=True)
 

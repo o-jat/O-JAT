@@ -5,34 +5,34 @@ O-VAD: Industrial Video Anomaly Detection through Object-Centric Tracking and Re
 Unified three-stage pipeline driver for all supported benchmarks.  One driver
 serves every dataset; select it with --dataset.
 
-  Stage 1 – Object Grounding   : VLM detects objects; shared SAM3 segments them.
+  segment – Object Grounding   : VLM detects objects; shared SAM3 segments them.
              After object detection, a second VLM call produces:
-               • A temporal caption describing object interactions / motion.
-               • A recommended FPS (int, 2–10) for Stage 2 graph construction.
-  Stage 2 – Object Tracking    : quick_run.py / TubeletGraph builds tubelets and
+               • A temporal narrate describing object interactions / motion.
+               • A recommended FPS (int, 2–10) for track graph construction.
+  track – Object Tracking    : quick_run.py / TubeletGraph builds tubelets and
              the object state graph, using the VLM-recommended FPS (falling back
              to --fps when unavailable).
-  Stage 3 – Anomaly Detection  : prompt_vad.py reasons over the state graph.
-             Receives the Stage 1 caption via --caption so the VLM can
+  orchestrator – Anomaly Detection  : prompt_vad.py reasons over the state graph.
+             Receives the segment narrate via --narrate so the VLM can
              cross-reference observed motion against graph-derived state changes.
 
 Everything dataset-specific lives in a DatasetAdapter subclass: on-disk layout,
-NVMe path anchoring, sample discovery, grounding prompts and Stage 3 extras.
+NVMe path anchoring, sample discovery, grounding prompts and orchestrator extras.
 The three stages themselves are shared.
 
 Supported datasets
 ------------------
   physad   Phys-AD.  Samples are .mp4 files.
            NVMe layout anchors at "Phys-AD" on disk and "PhysAD" under STAGE*_ROOT:
-             stage1/PhysAD/ball/test/insufficient_gas/0008_mask/0000000.png
-             stage2/PhysAD/ball/test/insufficient_gas/0008/
-             stage3/PhysAD/ball/test/insufficient_gas/0008_report.json
+             segment/PhysAD/ball/test/insufficient_gas/0008_mask/0000000.png
+             track/PhysAD/ball/test/insufficient_gas/0008/
+             orchestrator/PhysAD/ball/test/insufficient_gas/0008_report.json
 
   ipad     IPAD.  Samples are DIRECTORIES of frames, not video files:
              .../IPAD_dataset/S02/testing/frames/01/  →  0000000.jpg, ...
            A known-normal reference sequence is resolved automatically from the
            dataset layout (.../IPAD_dataset/<subset>/training/frames/01) and
-           forwarded to Stage 3 via --normal_video_path.
+           forwarded to orchestrator via --normal_video_path.
            NVMe layout mirrors the source path from the "IPAD" component down.
 
   autolab  AutoLab / LiquidAD.  Samples are .mp4 files and VQA video_path values
@@ -41,7 +41,7 @@ Supported datasets
            bbox-cropped multi-instance segmentation.
            NVMe layout: stage{1,2,3}/AutoLab/<split>/<subset>/<stem>...
 
-Storage roots (STAGE1_ROOT / STAGE2_ROOT / STAGE3_ROOT) must be edited below to
+Storage roots (SEGMENT_ROOT / TRACK_ROOT / ORCHESTRATOR_ROOT) must be edited below to
 point at your own fast storage.  Local TubeletGraph scratch (_custom_dataset,
 _interm_out, _pred_out) is cleaned per sample once stage data is safely stored;
 pass --keep-scratch to retain it for debugging.
@@ -52,7 +52,7 @@ where it stopped.  To spread a run across jobs or GPUs, give each job a disjoint
 
 Parameter settings used for the reported results
 ------------------------------------------------
-  --fps 3               Fallback FPS for Stage 2. The Stage 1 caption call
+  --fps 3               Fallback FPS for track. The segment narrate call
                         recommends an FPS in [2, 10] and that takes precedence;
                         this value is used only when that call is unavailable.
   --sample_interval     Frame stride for state-change detection:
@@ -106,16 +106,16 @@ from tqdm import tqdm, trange
 # ---------------------------------------------------------------------------
 # Global storage roots — update to match your own fast/NVMe mount point
 # ---------------------------------------------------------------------------
-STAGE1_ROOT = Path("/work/nvme/bgiv/username/stage1")
-STAGE2_ROOT = Path("/work/nvme/bgiv/username/stage2")
-STAGE3_ROOT = Path("/work/nvme/bgiv/username/stage3")
+SEGMENT_ROOT = Path("/work/nvme/bgiv/username/segment")
+TRACK_ROOT = Path("/work/nvme/bgiv/username/track")
+ORCHESTRATOR_ROOT = Path("/work/nvme/bgiv/username/orchestrator")
 
-# Max frames sent to the VLM for caption + FPS selection (limits cost / tokens)
-CAPTION_MAX_FRAMES = 8
+# Max frames sent to the VLM for narrate + FPS selection (limits cost / tokens)
+NARRATE_MAX_FRAMES = 8
 
-# Model used for the Stage 1 caption call when talking to the OpenAI API.
+# Model used for the segment narrate call when talking to the OpenAI API.
 # When a base_url is configured the served model is used instead.
-CAPTION_MODEL_DEFAULT = "gpt-4o"
+NARRATE_MODEL_DEFAULT = "gpt-4o"
 
 # Default retries per stage before a sample is declared failed (see --max-retries).
 # Each failed attempt sleeps 3s, so a persistently broken environment takes
@@ -211,12 +211,12 @@ def _create_with_param_fallback(create, **kwargs):
 
 
 # ---------------------------------------------------------------------------
-# OpenAI Responses API client  (used only for caption + FPS generation)
+# OpenAI Responses API client  (used only for narrate + FPS generation)
 # ---------------------------------------------------------------------------
 
 class _OpenAIResponsesClient:
     """
-    OpenAI-protocol client for the Stage 1 caption + FPS call.
+    OpenAI-protocol client for the segment narrate + FPS call.
 
     base_url is None -> the OpenAI API via the Responses endpoint (the path that
                         produced all reported results; unchanged).
@@ -228,7 +228,7 @@ class _OpenAIResponsesClient:
                  base_url: Optional[str] = None):
         if not HAS_OPENAI:
             raise ImportError(
-                "'openai' package not installed — cannot run caption generation. "
+                "'openai' package not installed — cannot run narrate generation. "
                 "Install it with: pip install openai"
             )
         self.base_url = base_url or None
@@ -268,12 +268,12 @@ class _OpenAIResponsesClient:
         if os.environ.get("OVAD_TASK_CONTEXT"):
             from task_runtime import ask
             from task_data import loads
-            value = loads(ask(prompt, image_paths or [], client=self.client, model=self.model, name="caption"))
-            if (not isinstance(value, dict) or set(value) != {"caption", "fps"}
-                    or not isinstance(value["caption"], str) or not value["caption"].strip()
+            value = loads(ask(prompt, image_paths or [], client=self.client, model=self.model, name="narrate"))
+            if (not isinstance(value, dict) or set(value) != {"narrate", "fps"}
+                    or not isinstance(value["narrate"], str) or not value["narrate"].strip()
                     or type(value["fps"]) is not int or not 2 <= value["fps"] <= 10):
-                raise ValueError("Expected a nonempty caption and an integer FPS from 2 to 10")
-            return f'<CAPTION>{value["caption"]}</CAPTION><FPS>{value["fps"]}</FPS>'
+                raise ValueError("Expected a nonempty narrate and an integer FPS from 2 to 10")
+            return f'<NARRATE>{value["narrate"]}</NARRATE><FPS>{value["fps"]}</FPS>'
         if self.base_url:
             content: List[Dict] = []
             if image_paths:
@@ -316,14 +316,14 @@ class _OpenAIResponsesClient:
 
 
 # ---------------------------------------------------------------------------
-# Caption + FPS generation  (called inside Stage 1, after object detection)
+# Narrate + FPS generation  (called inside segment, after object detection)
 # ---------------------------------------------------------------------------
 
-CAPTION_STYLE_GENERIC = "generic"   # Phys-AD / IPAD
-CAPTION_STYLE_LAB     = "lab"       # AutoLab lab-automation phrasing
+NARRATE_STYLE_GENERIC = "generic"   # Phys-AD / IPAD
+NARRATE_STYLE_LAB     = "lab"       # AutoLab lab-automation phrasing
 
 
-def _select_caption_frames(frames_dir: str, max_frames: int = CAPTION_MAX_FRAMES) -> List[str]:
+def _select_narrate_frames(frames_dir: str, max_frames: int = NARRATE_MAX_FRAMES) -> List[str]:
     """Return up to `max_frames` evenly-spaced frame file paths from `frames_dir`."""
     exts       = {".jpg", ".jpeg", ".png"}
     all_frames = sorted(
@@ -337,13 +337,13 @@ def _select_caption_frames(frames_dir: str, max_frames: int = CAPTION_MAX_FRAMES
     return [all_frames[round(i * step)] for i in range(max_frames)]
 
 
-def _caption_prompts(n_frames: int, objects_str: str, style: str,
+def _narrate_prompts(n_frames: int, objects_str: str, style: str,
                      hint_str: str = "") -> Tuple[str, str]:
-    """Build the (system, user) caption prompt pair for the requested style."""
+    """Build the (system, user) narrate prompt pair for the requested style."""
     if os.environ.get("OVAD_TASK_CONTEXT"):
-        from task_prompts import SYSTEM_PROMPT, caption_prompt
-        return SYSTEM_PROMPT, caption_prompt(n_frames, objects_str)
-    if style == CAPTION_STYLE_LAB:
+        from task_prompts import SYSTEM_PROMPT, narrate_prompt
+        return SYSTEM_PROMPT, narrate_prompt(n_frames, objects_str)
+    if style == NARRATE_STYLE_LAB:
         system_prompt = (
             "You are an expert video analyst specialising in physical anomaly detection "
             "in lab automation procedures. "
@@ -355,7 +355,7 @@ def _caption_prompts(n_frames: int, objects_str: str, style: str,
             f"I am providing {n_frames} evenly-spaced frames from a lab automation video.\n"
             f"The following objects have been detected in the scene: {objects_str}.\n\n"
             "Please provide TWO things:\n\n"
-            "1. A detailed TEMPORAL CAPTION describing what happens across these frames.\n"
+            "1. A detailed TEMPORAL NARRATE describing what happens across these frames.\n"
             "   Requirements:\n"
             "   - Use description tone (firstly, then, after that, ...) and do NOT use detailed frame id.\n"
             "   - Focus on the detected objects and how they interact or change state over time.\n"
@@ -372,9 +372,9 @@ def _caption_prompts(n_frames: int, objects_str: str, style: str,
             "   - Choose the value that best captures the temporal density of meaningful\n"
             "     state changes without redundant frames.\n\n"
             "Respond using EXACTLY this format (no text outside the tags):\n\n"
-            "<CAPTION>\n"
-            "[Your detailed temporal caption here]\n"
-            "</CAPTION>\n"
+            "<NARRATE>\n"
+            "[Your detailed temporal narrate here]\n"
+            "</NARRATE>\n"
             "<FPS>\n"
             "[Integer between 2 and 10]\n"
             "</FPS>"
@@ -390,11 +390,11 @@ def _caption_prompts(n_frames: int, objects_str: str, style: str,
             f"I am providing {n_frames} evenly-spaced frames from a video sequence.\n"
             f"The following objects have been detected in the scene: {objects_str}.\n\n"
             "Please provide TWO things:\n\n"
-            "1. A detailed TEMPORAL CAPTION describing what happens across these frames.\n"
+            "1. A detailed TEMPORAL NARRATE describing what happens across these frames.\n"
             "   Requirements:\n"
             "   - Use description tune (firstly, then, after that, ...) and do NOT use detailed frame id.\n"
             "   - Focus on the detected objects and how they interact or change state over time.\n"
-            "   - Name EACH object in your caption with appearance features like color and shape.\n"
+            "   - Name EACH object in your narrate with appearance features like color and shape.\n"
             "   - For EACH object, explicitly state at every temporal stage whether it is\n"
             "     MOVING or STATIC, e.g. 'Object A continues to move forward, but Object B\n"
             "     stops moving and remains still from this point onward.'\n"
@@ -408,9 +408,9 @@ def _caption_prompts(n_frames: int, objects_str: str, style: str,
             "   - Choose the value that best captures the temporal density of meaningful\n"
             "     state changes without redundant frames.\n\n"
             "Respond using EXACTLY this format (no text outside the tags):\n\n"
-            "<CAPTION>\n"
-            "[Your detailed temporal caption here]\n"
-            "</CAPTION>\n"
+            "<NARRATE>\n"
+            "[Your detailed temporal narrate here]\n"
+            "</NARRATE>\n"
             "<FPS>\n"
             "[Integer between 2 and 10]\n"
             "</FPS>"
@@ -422,51 +422,51 @@ def _caption_prompts(n_frames: int, objects_str: str, style: str,
     return system_prompt, user_prompt
 
 
-def generate_caption_and_fps(
+def generate_narrate_and_fps(
     frames_dir: str,
     objects: List[str],
     vlm_model: str = "openai",
     verbose: bool = False,
     hint_str: str = "",
-    style: str = CAPTION_STYLE_GENERIC,
+    style: str = NARRATE_STYLE_GENERIC,
     endpoint: Optional[Tuple[Optional[str], Optional[str]]] = None,
 ) -> Tuple[str, Optional[int]]:
     """
     Send a sample of frames from `frames_dir` to a VLM and ask for:
 
-      (a) A temporal caption describing object interactions and motion.
-      (b) A recommended FPS integer (2–10) for Stage 2 graph construction.
+      (a) A temporal narrate describing object interactions and motion.
+      (b) A recommended FPS integer (2–10) for track graph construction.
 
     Both backbones speak the OpenAI protocol, so this is one call either way —
     `endpoint` carries (base_url, model) and decides where it lands.
 
-    Returns (caption, dynamic_fps); on failure returns ("", None) so the caller
+    Returns (narrate, dynamic_fps); on failure returns ("", None) so the caller
     falls back to --fps.
     """
     if vlm_model not in ("openai", "qwen"):
         if verbose:
-            print(f"  [Caption] Skipped — vlm_model='{vlm_model}' (supported: 'openai', 'qwen').")
+            print(f"  [Narrate] Skipped — vlm_model='{vlm_model}' (supported: 'openai', 'qwen').")
         return "", None
 
-    frame_paths = _select_caption_frames(frames_dir, max_frames=CAPTION_MAX_FRAMES)
+    frame_paths = _select_narrate_frames(frames_dir, max_frames=NARRATE_MAX_FRAMES)
     if not frame_paths:
         if verbose:
-            print("  [Caption] No frames found in frames_dir — skipping.")
+            print("  [Narrate] No frames found in frames_dir — skipping.")
         return "", None
 
     objects_str = ", ".join(str(o) for o in objects) if objects else "the objects in the scene"
-    system_prompt, user_prompt = _caption_prompts(
+    system_prompt, user_prompt = _narrate_prompts(
         len(frame_paths), objects_str, style, hint_str)
 
     base_url, model = (endpoint or (None, None))
     raw_response = ""
     try:
         client = _OpenAIResponsesClient(
-            model=model or CAPTION_MODEL_DEFAULT, base_url=base_url)
+            model=model or NARRATE_MODEL_DEFAULT, base_url=base_url)
         if verbose:
             where = base_url or "the OpenAI API"
-            print(f"  [Caption] Querying {client.model} via {where} with "
-                  f"{len(frame_paths)} frame(s) for caption + FPS …")
+            print(f"  [Narrate] Querying {client.model} via {where} with "
+                  f"{len(frame_paths)} frame(s) for narrate + FPS …")
         raw_response = client.query(
             prompt=user_prompt,
             image_paths=frame_paths,
@@ -477,14 +477,14 @@ def generate_caption_and_fps(
     except Exception as e:
         # Surface via tqdm.write: this runs inside suppress_output(), which dup2s
         # stdout/stderr to /dev/null, so a plain print would vanish. A silent
-        # failure here yields a caption-less Stage 3 whose report is still
+        # failure here yields a narrate-less orchestrator whose report is still
         # written, and the resume check then skips that sample forever.
-        tqdm.write(f"  [Caption] FAILED ({vlm_model}): {e}")
+        tqdm.write(f"  [Narrate] FAILED ({vlm_model}): {e}")
         return "", None
 
-    # ── Parse <CAPTION> ────────────────────────────────────────────────────
-    caption_match = re.search(r"<CAPTION>(.*?)</CAPTION>", raw_response, re.DOTALL)
-    caption = caption_match.group(1).strip() if caption_match else ""
+    # ── Parse <NARRATE> ────────────────────────────────────────────────────
+    narrate_match = re.search(r"<NARRATE>(.*?)</NARRATE>", raw_response, re.DOTALL)
+    narrate = narrate_match.group(1).strip() if narrate_match else ""
 
     # ── Parse <FPS> and clamp to [2, 10] ──────────────────────────────────
     fps_match = re.search(r"<FPS>\s*(\d+)\s*</FPS>", raw_response)
@@ -495,15 +495,15 @@ def generate_caption_and_fps(
 
     if verbose:
         fps_display = str(dynamic_fps) if dynamic_fps is not None else "N/A (will use --fps)"
-        print(f"  [Caption] Recommended FPS: {fps_display}")
-        if caption:
-            preview = caption[:140].replace("\n", " ")
-            print(f"  [Caption] '{preview}{'…' if len(caption) > 140 else ''}'")
+        print(f"  [Narrate] Recommended FPS: {fps_display}")
+        if narrate:
+            preview = narrate[:140].replace("\n", " ")
+            print(f"  [Narrate] '{preview}{'…' if len(narrate) > 140 else ''}'")
         else:
-            print("  [Caption] WARNING: <CAPTION> tag missing in VLM response.")
-            print(f"  [Caption] Raw response (first 400 chars):\n{raw_response[:400]}")
+            print("  [Narrate] WARNING: <NARRATE> tag missing in VLM response.")
+            print(f"  [Narrate] Raw response (first 400 chars):\n{raw_response[:400]}")
 
-    return caption, dynamic_fps
+    return narrate, dynamic_fps
 
 
 # ---------------------------------------------------------------------------
@@ -513,7 +513,7 @@ def generate_caption_and_fps(
 class DatasetAdapter:
     """
     Per-dataset behaviour: on-disk layout, storage-path anchoring, sample
-    discovery, grounding prompts and Stage 3 extras.
+    discovery, grounding prompts and orchestrator extras.
 
     Subclasses must set `name` and `kind` and implement `unique_stem` and
     `nvme_rel`; everything else has a sensible default.
@@ -522,13 +522,13 @@ class DatasetAdapter:
     name: str = ""
     kind: str = "video"            # "video" (.mp4 samples) | "sequence" (frame dirs)
 
-    stage1_module: str = "vlm_mask_grounded.py"
+    segment_module: str = "vlm_mask_grounded.py"
     tmp_prefix:    str = "ovad_s1_"
-    caption_style: str = CAPTION_STYLE_GENERIC
+    narrate_style: str = NARRATE_STYLE_GENERIC
 
-    # Stage 1 grounding knobs.  None means "do not pass — use the module default".
+    # segment grounding knobs.  None means "do not pass — use the module default".
     fixed_objects:         Optional[List[str]] = None   # skip VLM object detection
-    fixed_caption_objects: Optional[List[str]] = None   # object list shown to the caption VLM
+    fixed_narrate_objects: Optional[List[str]] = None   # object list shown to the narrate VLM
     bbox_object_desc:      Optional[str]       = None   # enables bbox-cropped segmentation
     max_instances:         Optional[int]       = None
     bbox_padding:          Optional[float]     = None
@@ -554,15 +554,15 @@ class DatasetAdapter:
 
     def mask_dir(self, path: str, vqa_metadata: Dict) -> Path:
         parent, stem = self.nvme_rel(path, vqa_metadata)
-        return STAGE1_ROOT / parent / f"{stem}_mask"
+        return SEGMENT_ROOT / parent / f"{stem}_mask"
 
     def pred_dir(self, path: str, vqa_metadata: Dict) -> Path:
         parent, stem = self.nvme_rel(path, vqa_metadata)
-        return STAGE2_ROOT / parent / stem
+        return TRACK_ROOT / parent / stem
 
     def report_path(self, path: str, vqa_metadata: Dict) -> Path:
         parent, stem = self.nvme_rel(path, vqa_metadata)
-        return STAGE3_ROOT / parent / f"{stem}_report.json"
+        return ORCHESTRATOR_ROOT / parent / f"{stem}_report.json"
 
     # -- VQA + discovery ----------------------------------------------------
 
@@ -605,7 +605,7 @@ class DatasetAdapter:
     # -- stage hooks --------------------------------------------------------
 
     def resolve_normal_reference(self, path: str) -> Optional[str]:
-        """Path to a known-normal reference clip for Stage 3, if the dataset has one."""
+        """Path to a known-normal reference clip for orchestrator, if the dataset has one."""
         return None
 
     def grounding_objects(self, detector, first_frame_path: str) -> List[str]:
@@ -614,10 +614,10 @@ class DatasetAdapter:
             return list(self.fixed_objects)
         return detector.detect_objects(first_frame_path)
 
-    def caption_objects(self, objects: List[str]) -> List[str]:
-        """Object list shown to the captioning VLM (may differ from the SAM3 prompts)."""
-        if self.fixed_caption_objects is not None:
-            return list(self.fixed_caption_objects)
+    def narrate_objects(self, objects: List[str]) -> List[str]:
+        """Object list shown to the narration VLM (may differ from the SAM3 prompts)."""
+        if self.fixed_narrate_objects is not None:
+            return list(self.fixed_narrate_objects)
         return objects
 
 
@@ -680,7 +680,7 @@ class IPADAdapter(DatasetAdapter):
       .../IPAD_dataset/S02/testing/frames/01/  →  0000000.jpg, 0000001.jpg, ...
 
     Storage paths mirror the source path from the "IPAD" (or "IPAD_dataset")
-    component down, keeping the marker itself.  Stage 3 additionally receives a
+    component down, keeping the marker itself.  orchestrator additionally receives a
     known-normal reference sequence resolved from the dataset layout.
     """
 
@@ -775,10 +775,10 @@ class AutoLabAdapter(DatasetAdapter):
     kind   = "video"
     anchor = "AutoLab"
     tmp_prefix    = "ovad_autolab_s1_"
-    caption_style = CAPTION_STYLE_LAB
+    narrate_style = NARRATE_STYLE_LAB
 
     fixed_objects         = ["single-channel pipette", "liquid"]
-    fixed_caption_objects = ["multichannel pipette"]
+    fixed_narrate_objects = ["multichannel pipette"]
     bbox_object_desc      = "multi-channel pipette"
     max_instances         = 8
     bbox_padding          = 0.1
@@ -925,20 +925,20 @@ class OVADPipeline:
         else:
             self.use_best_frame = (mask_frame_mode == "best")
 
-        self.vlm_mask_script   = osp.join(self.base_dir, "annotate", adapter.stage1_module)
+        self.vlm_mask_script   = osp.join(self.base_dir, "annotate", adapter.segment_module)
         self.quick_run_script  = osp.join(self.base_dir, "quick_run.py")
         self.prompt_vad_script = osp.join(self.base_dir, "TubeletGraph", "vlm", "prompt_vad.py")
 
         self.project_root = Path(self.quick_run_script).parent
 
         self._sam3_segmenter = None
-        self._stage1_mod: Optional[object] = None
+        self._segment_mod: Optional[object] = None
         self._module_cache: Dict[str, object] = {}
 
         self._verify_scripts()
-        STAGE1_ROOT.mkdir(parents=True, exist_ok=True)
-        STAGE2_ROOT.mkdir(parents=True, exist_ok=True)
-        STAGE3_ROOT.mkdir(parents=True, exist_ok=True)
+        SEGMENT_ROOT.mkdir(parents=True, exist_ok=True)
+        TRACK_ROOT.mkdir(parents=True, exist_ok=True)
+        ORCHESTRATOR_ROOT.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------
     # Script / module plumbing
@@ -946,7 +946,7 @@ class OVADPipeline:
 
     def _verify_scripts(self):
         required = {
-            f"annotate/{self.adapter.stage1_module}": self.vlm_mask_script,
+            f"annotate/{self.adapter.segment_module}": self.vlm_mask_script,
             "quick_run.py":                           self.quick_run_script,
             "TubeletGraph/vlm/prompt_vad.py":         self.prompt_vad_script,
         }
@@ -1042,24 +1042,24 @@ class OVADPipeline:
             return self._run_in_process(script_path, args_list, description, cwd)
         return self._run_subprocess(script_path, args_list, description, cwd)
 
-    def _load_stage1_module(self):
-        if self._stage1_mod is not None:
-            return self._stage1_mod
+    def _load_segment_module(self):
+        if self._segment_mod is not None:
+            return self._segment_mod
         annotate_dir = osp.dirname(self.vlm_mask_script)
         if annotate_dir not in sys.path:
             sys.path.insert(0, annotate_dir)
         spec = importlib.util.spec_from_file_location("vlm_mask_grounded", self.vlm_mask_script)
         mod  = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        self._stage1_mod = mod
+        self._segment_mod = mod
         return mod
 
     def _get_segmenter(self):
         if self._sam3_segmenter is None:
-            mod = self._load_stage1_module()
+            mod = self._load_segment_module()
             import yaml
             with open(self.config_path, encoding="utf-8") as config_file:
-                mask_filter_settings = yaml.safe_load(config_file).get("stage1_filter", {})
+                mask_filter_settings = yaml.safe_load(config_file).get("segment_filter", {})
             self._sam3_segmenter = mod.SAM3Segmenter(mask_filter_settings=mask_filter_settings)
             self._sam3_segmenter._ensure_loaded()
         return self._sam3_segmenter
@@ -1073,7 +1073,7 @@ class OVADPipeline:
             print("SAM3 ready.\n")
 
     # ------------------------------------------------------------------
-    # Stage 1 – Object Grounding & Segmentation  +  Caption/FPS generation
+    # segment – Object Grounding & Segmentation  +  Narrate/FPS generation
     # ------------------------------------------------------------------
 
     def _materialise_frames(self, mod, sample_path: str, local_frames_dir: Path,
@@ -1134,7 +1134,7 @@ class OVADPipeline:
             if self.verbose:
                 print(f"Warning: Failed to save bbox visualization: {e}")
 
-    def stage1_object_grounding(
+    def segment_object_grounding(
         self,
         sample_path: str,
         vqa_metadata: Dict,
@@ -1150,13 +1150,13 @@ class OVADPipeline:
         Ground the objects in one sample and write its first-frame mask.
 
         Returns (local_frames_dir, mask_path, success, keep_indices,
-                 caption, dynamic_fps, mask_frame_id).
+                 narrate, dynamic_fps, mask_frame_id).
         """
         if self.verbose:
-            print(f"\n{'='*60}\nSTAGE 1 – Object Grounding: {Path(sample_path).name}")
+            print(f"\n{'='*60}\nSEGMENT – Object Grounding: {Path(sample_path).name}")
 
-        self.last_stage1_failure = None
-        mod       = self._load_stage1_module()
+        self.last_segment_failure = None
+        mod       = self._load_segment_module()
         segmenter = self._get_segmenter()
 
         stem             = self.adapter.unique_stem(sample_path)
@@ -1168,7 +1168,7 @@ class OVADPipeline:
         tmp_extract   = Path(tempfile.mkdtemp(prefix=f"ovad_extract_{stem}_"))
 
         keep_indices: List[int]    = []
-        caption:      str          = ""
+        narrate:      str          = ""
         dynamic_fps:  Optional[int] = None
         mask_frame_id: int          = 0
         _ok = False   # drives scratch cleanup in the finally block
@@ -1191,12 +1191,12 @@ class OVADPipeline:
             if not objects:
                 return str(local_frames_dir), "", False, [], "", None, mask_frame_id
 
-            caption, dynamic_fps = generate_caption_and_fps(
+            narrate, dynamic_fps = generate_narrate_and_fps(
                 frames_dir=str(local_frames_dir),
-                objects=self.adapter.caption_objects(objects),
+                objects=self.adapter.narrate_objects(objects),
                 vlm_model=vlm_model,
                 verbose=self.verbose,
-                style=self.adapter.caption_style,
+                style=self.adapter.narrate_style,
                 endpoint=self.endpoint,
             )
 
@@ -1204,10 +1204,10 @@ class OVADPipeline:
             tracking_objects = objects
             bbox_object_desc = self.adapter.bbox_object_desc
             if grounding_selector is not None:
-                tracking_objects = grounding_selector(str(local_frames_dir), objects, caption)
+                tracking_objects = grounding_selector(str(local_frames_dir), objects, narrate)
                 if (not isinstance(tracking_objects, list) or not tracking_objects
                         or any(not isinstance(s, str) or not s.strip() for s in tracking_objects)):
-                    self.last_stage1_failure = "missing_relevant_entities"
+                    self.last_segment_failure = "missing_relevant_entities"
                     raise ValueError("No valid question-relevant entities for segmentation")
                 tracking_objects = list(dict.fromkeys(s.strip() for s in tracking_objects))
                 # Cover every target, not just the first entity in the list.
@@ -1257,7 +1257,7 @@ class OVADPipeline:
                     **seg_kwargs)
 
             if not np.any(mask > 0):
-                self.last_stage1_failure = "empty_segmentation"
+                self.last_segment_failure = "empty_segmentation"
                 nvme_mask_dir.mkdir(parents=True, exist_ok=True)
                 from task_data import write
                 write(nvme_mask_dir / "segmentation_metadata.json", {
@@ -1265,7 +1265,7 @@ class OVADPipeline:
                     "segmentation_prompts": tracking_objects, "tracking_targets": [],
                     "unresolved_entities": tracking_objects})
                 return (str(local_frames_dir), "", False, [],
-                        caption, dynamic_fps, mask_frame_id)
+                        narrate, dynamic_fps, mask_frame_id)
 
             # ── Persist mask + detected objects ───────────────────────────
             if grounding_selector is not None:
@@ -1296,7 +1296,7 @@ class OVADPipeline:
 
             _ok = True
             return (str(local_frames_dir), str(mask_path), True, keep_indices,
-                    caption, dynamic_fps, mask_frame_id)
+                    narrate, dynamic_fps, mask_frame_id)
 
         except Exception as exc:
             if os.environ.get("OVAD_OOM_MARKER"):
@@ -1306,7 +1306,7 @@ class OVADPipeline:
             if self.verbose:
                 traceback.print_exc()
             return (str(local_frames_dir), "", False, [],
-                    caption, dynamic_fps, mask_frame_id)
+                    narrate, dynamic_fps, mask_frame_id)
         finally:
             shutil.rmtree(tmp_extract, ignore_errors=True)
             if not _ok:
@@ -1317,10 +1317,10 @@ class OVADPipeline:
                 shutil.rmtree(_tmp_parent, ignore_errors=True)
 
     # ------------------------------------------------------------------
-    # Stage 2 – TubeletGraph Tracking
+    # track – TubeletGraph Tracking
     # ------------------------------------------------------------------
 
-    def stage2_tracking(
+    def track_tracking(
         self,
         sample_path: str,
         frames_dir: str,
@@ -1332,7 +1332,7 @@ class OVADPipeline:
         """Returns (pred_name, src_pred_path, jpeg_images_dir, pred_out_dir, ok)."""
         if self.verbose:
             fps_display = str(fps) if fps is not None else "default"
-            print(f"\n{'='*60}\nSTAGE 2 – Tracking: {Path(sample_path).name}  "
+            print(f"\n{'='*60}\nTRACK – Tracking: {Path(sample_path).name}  "
                   f"(fps={fps_display}, mask_frame_id={mask_frame_id})")
 
         pred_name       = Path(frames_dir).name
@@ -1357,7 +1357,7 @@ class OVADPipeline:
         return pred_name, str(src_pred), jpeg_images_dir, pred_out_dir, ok
 
     # ------------------------------------------------------------------
-    # Pre-Stage 3: Temporal Alignment
+    # Pre-orchestrator: Temporal Alignment
     # ------------------------------------------------------------------
 
     def _remap_prediction_indices(self, pred_dir: str, keep_indices: List[int]):
@@ -1398,10 +1398,10 @@ class OVADPipeline:
                     print(f"Failed to remap {json_file}: {e}")
 
     # ------------------------------------------------------------------
-    # Stage 3 – Anomaly Detection
+    # orchestrator – Anomaly Detection
     # ------------------------------------------------------------------
 
-    def stage3_anomaly_detection(
+    def orchestrator_anomaly_detection(
         self,
         sample_path: str,
         pred_name: str,
@@ -1409,23 +1409,23 @@ class OVADPipeline:
         frames_dir: str,
         sample_interval: int = 10,
         vlm_model: str = "openai",
-        caption: str = "",
+        narrate: str = "",
         normal_video_path: Optional[str] = None,
     ) -> Tuple[Dict, bool]:
         """
-        Run prompt_vad.py over the Stage 2 state graph.
+        Run prompt_vad.py over the track state graph.
 
-        The Stage 1 caption is forwarded via --caption.  Datasets that define a
+        The segment narrate is forwarded via --narrate.  Datasets that define a
         known-normal reference clip also pass --normal_video_path so the VLM can
-        compare against a concrete baseline; no caption is generated for it.
+        compare against a concrete baseline; no narrate is generated for it.
         """
         if self.verbose:
-            print(f"\n{'='*60}\nSTAGE 3 – Anomaly Detection: {Path(sample_path).name}")
-            if caption:
-                preview = caption[:100].replace("\n", " ")
-                print(f"  Caption: '{preview}{'…' if len(caption) > 100 else ''}'")
+            print(f"\n{'='*60}\nORCHESTRATOR – Anomaly Detection: {Path(sample_path).name}")
+            if narrate:
+                preview = narrate[:100].replace("\n", " ")
+                print(f"  Narrate: '{preview}{'…' if len(narrate) > 100 else ''}'")
             else:
-                print("  Caption: (none)")
+                print("  Narrate: (none)")
             if normal_video_path:
                 print(f"  Normal reference: {normal_video_path}")
 
@@ -1442,8 +1442,8 @@ class OVADPipeline:
             "--output_dir", str(rpt_path.parent),
             "--detect_anomalies",
         ]
-        if caption:
-            args += ["--caption", caption]
+        if narrate:
+            args += ["--narrate", narrate]
         if normal_video_path:
             args += ["--normal_video_path", normal_video_path]
         if self.verbose:
@@ -1562,12 +1562,12 @@ class OVADPipeline:
         """
         Full three-stage pipeline for one sample.
 
-        FPS resolution for Stage 2 (priority order):
-          1. dynamic_fps from the Stage 1 caption call (already clamped to 2–10)
+        FPS resolution for track (priority order):
+          1. dynamic_fps from the segment narrate call (already clamped to 2–10)
           2. the --fps argument
           3. None → quick_run.py falls back to its own default
 
-        The Stage 1 caption is forwarded verbatim to Stage 3 so prompt_vad.py can
+        The segment narrate is forwarded verbatim to orchestrator so prompt_vad.py can
         present it to the VLM alongside the graph-derived state changes.
         """
         vp = str(sample_path)
@@ -1579,7 +1579,7 @@ class OVADPipeline:
         jpeg_images_dir  = ""
         pred_out_dir     = ""
         keep_indices:  List[int]     = []
-        caption:       str           = ""
+        narrate:       str           = ""
         dynamic_fps:   Optional[int] = None
         mask_frame_id: int           = 0
         report:        Dict          = {}
@@ -1591,14 +1591,14 @@ class OVADPipeline:
             elif self.adapter.name == "ipad":
                 print(f"  [Normal] No reference sequence found for: {vp}")
 
-        # ── STAGE 1 ────────────────────────────────────────────────
+        # ── SEGMENT ────────────────────────────────────────────────
         ok1 = False
         for attempt in range(self.max_retries):
             try:
                 with suppress_output(self.verbose):
                     (local_frames_dir, mask_path, ok1, keep_indices,
-                     caption, dynamic_fps, mask_frame_id) = \
-                        self.stage1_object_grounding(
+                     narrate, dynamic_fps, mask_frame_id) = \
+                        self.segment_object_grounding(
                             vp, vqa_metadata=vqa_metadata,
                             vlm_model=vlm_model, auto_mode=auto_mode)
                 if ok1:
@@ -1606,7 +1606,7 @@ class OVADPipeline:
             except Exception as e:
                 ok1 = False
                 if self.verbose:
-                    tqdm.write(f"  [Retry {attempt+1}/{self.max_retries}] Stage 1 failed: {e}")
+                    tqdm.write(f"  [Retry {attempt+1}/{self.max_retries}] segment failed: {e}")
                 time.sleep(3)
 
         if not ok1:
@@ -1617,17 +1617,17 @@ class OVADPipeline:
         effective_fps: Optional[int] = dynamic_fps if dynamic_fps is not None else fps
         if self.verbose:
             if dynamic_fps is not None:
-                tqdm.write(f"  [FPS] Using VLM-recommended FPS={dynamic_fps} for Stage 2.")
+                tqdm.write(f"  [FPS] Using VLM-recommended FPS={dynamic_fps} for track.")
             else:
-                tqdm.write(f"  [FPS] VLM FPS unavailable; using CLI fps={fps} for Stage 2.")
+                tqdm.write(f"  [FPS] VLM FPS unavailable; using CLI fps={fps} for track.")
 
-        # ── STAGE 2 ────────────────────────────────────────────────
+        # ── TRACK ────────────────────────────────────────────────
         ok2 = False
         for attempt in range(self.max_retries):
             try:
                 with suppress_output(self.verbose):
                     pred_name, src_pred_path, jpeg_images_dir, pred_out_dir, ok2 = \
-                        self.stage2_tracking(
+                        self.track_tracking(
                             vp, local_frames_dir, mask_path,
                             fps=effective_fps,
                             mask_frame_id=mask_frame_id,
@@ -1637,7 +1637,7 @@ class OVADPipeline:
             except Exception as e:
                 ok2 = False
                 if self.verbose:
-                    tqdm.write(f"  [Retry {attempt+1}/{self.max_retries}] Stage 2 failed: {e}")
+                    tqdm.write(f"  [Retry {attempt+1}/{self.max_retries}] track failed: {e}")
                 time.sleep(3)
 
         if not ok2:
@@ -1650,25 +1650,25 @@ class OVADPipeline:
         if keep_indices:
             self._remap_prediction_indices(src_pred_path, keep_indices)
 
-        # ── STAGE 3 ────────────────────────────────────────────────
+        # ── ORCHESTRATOR ────────────────────────────────────────────────
         ok3 = False
         for attempt in range(self.max_retries):
             try:
                 with suppress_output(self.verbose):
-                    report, ok3 = self.stage3_anomaly_detection(
+                    report, ok3 = self.orchestrator_anomaly_detection(
                         vp, pred_name,
                         vqa_metadata=vqa_metadata,
                         frames_dir=local_frames_dir,
                         sample_interval=sample_interval,
                         vlm_model=vlm_model,
-                        caption=caption,
+                        narrate=narrate,
                         normal_video_path=normal_video_path)
                 if ok3:
                     break
             except Exception as e:
                 ok3 = False
                 if self.verbose:
-                    tqdm.write(f"  [Retry {attempt+1}/{self.max_retries}] Stage 3 failed: {e}")
+                    tqdm.write(f"  [Retry {attempt+1}/{self.max_retries}] orchestrator failed: {e}")
                 time.sleep(3)
 
         if not ok3:
@@ -1678,7 +1678,7 @@ class OVADPipeline:
                     "error": f"Anomaly detection failed after {self.max_retries} attempts"}
 
         # ── POST-PROCESSING ────────────────────────────────────────
-        # Copy the Stage 2 graph to permanent storage, then clear local scratch.
+        # Copy the track graph to permanent storage, then clear local scratch.
         with suppress_output(self.verbose):
             dst_pred = self.adapter.pred_dir(vp, vqa_metadata)
             if osp.exists(src_pred_path):
@@ -1693,7 +1693,7 @@ class OVADPipeline:
             "prediction_name":   pred_name,
             "report_path":       str(self.adapter.report_path(vp, vqa_metadata)),
             "anomaly_detected":  report.get("anomaly_detected", False),
-            "caption":           caption,
+            "narrate":           narrate,
             "dynamic_fps":       dynamic_fps,
             "normal_video_path": normal_video_path,
         }
@@ -1731,7 +1731,7 @@ def get_parser() -> argparse.ArgumentParser:
     p.add_argument("-c", "--config", required=True,
                    help="TubeletGraph YAML config file.")
     p.add_argument("-o", "--output", default="output",
-                   help="Kept for CLI compat; actual outputs go to STAGE1/2/3_ROOT.")
+                   help="Kept for CLI compat; actual outputs go to SEGMENT/2/3_ROOT.")
     p.add_argument("--vqa_file", required=True,
                    help="Ground-truth JSONL; also acts as the sample allow-list.")
     p.add_argument("--split", type=str, default="test",
@@ -1742,8 +1742,8 @@ def get_parser() -> argparse.ArgumentParser:
                         "OpenAI-compatible server such as a local vLLM, set via "
                         "vlm.base_url in the config or $OVAD_VLM_BASE_URL.")
     p.add_argument("--fps", type=int, default=None,
-                   help="Fallback FPS for Stage 2 when the VLM-recommended FPS is "
-                        "unavailable (e.g. the caption call failed).")
+                   help="Fallback FPS for track when the VLM-recommended FPS is "
+                        "unavailable (e.g. the narrate call failed).")
     p.add_argument("--sample_interval", type=int, default=10,
                    help="Frame sampling interval passed to prompt_vad.py.")
     p.add_argument("--method", default="Ours",
@@ -1758,7 +1758,7 @@ def get_parser() -> argparse.ArgumentParser:
                         "Defaults per dataset (physad: inprocess, others: subprocess).")
     p.add_argument("--mask-frame-mode", dest="mask_frame_mode",
                    choices=["auto", "first", "best"], default="auto",
-                   help="Which frame the Stage 1 mask is anchored to. 'first' "
+                   help="Which frame the segment mask is anchored to. 'first' "
                         "always uses frame 0; 'best' uses the highest-coverage "
                         "scanned frame. Default per dataset (autolab: best, "
                         "others: first).")
@@ -1776,7 +1776,7 @@ def get_parser() -> argparse.ArgumentParser:
                         f"(default: {MAX_RETRIES}). Each failed attempt sleeps 3s, "
                         f"so lower this when debugging a broken environment.")
     p.add_argument("--no-auto", action="store_true",
-                   help="Disable automatic object detection in Stage 1.")
+                   help="Disable automatic object detection in segment.")
     p.add_argument("-v", "--verbose", action="store_true")
     return p
 
@@ -1812,7 +1812,7 @@ def _resolve_endpoint(vlm: str, config_path: str) -> Tuple[Optional[str], Option
         return str(value).strip() if value is not None else None
 
     if vlm == "openai":
-        base_url, model = None, (_cfg("openai_model") or CAPTION_MODEL_DEFAULT)
+        base_url, model = None, (_cfg("openai_model") or NARRATE_MODEL_DEFAULT)
     else:
         base_url = os.environ.get("OVAD_VLM_BASE_URL") or _cfg("base_url")
         if not base_url:
@@ -1837,7 +1837,7 @@ def _resolve_endpoint(vlm: str, config_path: str) -> Tuple[Optional[str], Option
                 sys.exit(1)
 
     # Publish for Stages 2 and 3. Clearing is as important as setting: a stale
-    # base_url would pull them onto a local server while Stage 1 used OpenAI.
+    # base_url would pull them onto a local server while segment used OpenAI.
     os.environ["OVAD_VLM_BACKBONE"] = vlm
     if base_url:
         os.environ["OVAD_VLM_BASE_URL"] = base_url

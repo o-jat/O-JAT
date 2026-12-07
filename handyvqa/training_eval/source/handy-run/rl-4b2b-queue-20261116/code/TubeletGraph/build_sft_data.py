@@ -7,13 +7,13 @@ import random
 ### Prompt Templates ###
 SYSTEM_PROMPT = """Answer the given question. 
 You must conduct reasoning inside <think> and </think> first every time given chat history. 
-After reasoning, if you find you lack some knowledge, you can call a tool from [recog, caption, track] by <tool> query </tool> and it will return the information between <information> and </information>. 
+After reasoning, if you find you lack some knowledge, you can call a tool from [segment, narrate, track] by <tool> query </tool> and it will return the information between <information> and </information>.
 You can use tools as many times as your want. If you find no further external knowledge needed, you can provide the answer inside <answer> and </answer> after another thinking.
 
 
 The tools you can use are:
 {
-    "name": "recog",
+    "name": "segment",
     "description": "Use this tool to identify objects of interest in the video.",
     "arguments": {
         "type": "object",
@@ -27,7 +27,7 @@ The tools you can use are:
     }
 }
 {
-    "name": "caption",
+    "name": "narrate",
     "description": "Use this tool to get rough scene description.",
     "arguments": {
         "type": "object",
@@ -56,10 +56,10 @@ The tools you can use are:
 }
 
 
-For example, if you want to follow a pipeline of object recognition, captioning, and tracking, you can use the following tool:
+For example, if you want to follow a pipeline of object recognition, narration, and tracking, you can use the following tool:
 <tool>
 {
-    "name": "recog",
+    "name": "segment",
     "arguments": {
         "num_scan_frames": 5
     }
@@ -68,7 +68,7 @@ For example, if you want to follow a pipeline of object recognition, captioning,
 
 <tool>
 {
-    "name": "caption",
+    "name": "narrate",
     "arguments": {
         "objects": ["robotic gripper", "ball"]
     }
@@ -140,65 +140,65 @@ ROUND_A_THINK = [
 ]
 
 ROUND_B_THINK = [
-    "Now that the objects {objects} are identified, I will generate a scene description using the captioning tool.",
-    "With the detected objects {objects}, I can now obtain a general caption of the video.",
+    "Now that the objects {objects} are identified, I will generate a scene description using the narration tool.",
+    "With the detected objects {objects}, I can now obtain a general narrate of the video.",
     "Given the objects {objects}, it is time to produce a descriptive summary of the scene.",
-    "Now that I know the objects {objects}, I will call the captioning tool for a scene overview.",
-    "Using the identified objects {objects}, I will generate a caption describing the video.",
+    "Now that I know the objects {objects}, I will call the narration tool for a scene overview.",
+    "Using the identified objects {objects}, I will generate a narrate describing the video.",
     "With {objects} available, I can now derive a rough description of the scene.",
-    "Now that the objects {objects} are known, I will retrieve a caption for context.",
+    "Now that the objects {objects} are known, I will retrieve a narrate for context.",
     "Based on the objects {objects}, I will obtain a high-level scene description.",
-    "With knowledge of {objects}, I will generate a caption summarizing the video.",
-    "Now I will use the captioning tool to describe the scene involving {objects}.",
+    "With knowledge of {objects}, I will generate a narrate summarizing the video.",
+    "Now I will use the narration tool to describe the scene involving {objects}.",
     "Having identified {objects}, I can now produce a textual description of the video.",
-    "With the objects {objects}, I will now extract a caption of the scene.",
+    "With the objects {objects}, I will now extract a narrate of the scene.",
     "Now that I have {objects}, I will create a rough narrative of the video.",
     "Using {objects} as context, I will generate a scene-level description.",
     "With object information {objects}, I can now summarize the video content.",
-    "Now I will produce a caption that describes the interaction of {objects}.",
+    "Now I will produce a narrate that describes the interaction of {objects}.",
     "Based on {objects}, I will retrieve a general description of the scene.",
-    "With identified objects {objects}, I will proceed to caption generation.",
+    "With identified objects {objects}, I will proceed to narrate generation.",
     "I will now describe the video scene given the objects {objects}.",
-    "Using {objects}, I will generate a concise caption for the video."
+    "Using {objects}, I will generate a concise narrate for the video."
 ]
 
 ROUND_C_THINK = [
-    "Now that I have the caption, I will track object state changes using the tracking tool.",
+    "Now that I have the narrate, I will track object state changes using the tracking tool.",
     "With the scene description available, I will analyze object dynamics through tracking.",
-    "Given the caption, I will now monitor how object states evolve over time.",
-    "Using the caption as context, I will apply object tracking to detect changes.",
+    "Given the narrate, I will now monitor how object states evolve over time.",
+    "Using the narrate as context, I will apply object tracking to detect changes.",
     "Now I will track object behaviors and state transitions in the video.",
-    "With the caption in mind, I will examine object movements and state changes.",
+    "With the narrate in mind, I will examine object movements and state changes.",
     "I will now use the tracking tool to capture temporal changes in objects.",
-    "Based on the caption, I will analyze object trajectories and states.",
+    "Based on the narrate, I will analyze object trajectories and states.",
     "I will proceed by tracking how objects change throughout the video.",
     "With the scene description, I will investigate object-level dynamics.",
     "Now I will apply tracking to understand object state variations.",
     "Using prior information, I will detect object transitions over time.",
     "I will now examine object behavior changes via the tracking module.",
-    "Given the caption, I will track object interactions and state updates.",
+    "Given the narrate, I will track object interactions and state updates.",
     "Now I will analyze temporal changes of objects using tracking.",
-    "With context from the caption, I will monitor object state evolution.",
+    "With context from the narrate, I will monitor object state evolution.",
     "I will now identify how object states change frame by frame.",
     "Based on prior outputs, I will track object-level temporal dynamics.",
     "Now I will apply object tracking to detect state transitions.",
-    "Using the caption, I will analyze how objects evolve in the video."
+    "Using the narrate, I will analyze how objects evolve in the video."
 ]
 
 ROUND_D_THINK = [
-    "Great, I now have all necessary information—objects, captions, and tracking—so I will proceed with a detailed step-by-step reasoning to analyze anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
-    "Now that I've gathered objects, captions, and tracking data, I will conduct an in-depth, step-by-step analysis to detect anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
+    "Great, I now have all necessary information—objects, narrates, and tracking—so I will proceed with a detailed step-by-step reasoning to analyze anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
+    "Now that I've gathered objects, narrates, and tracking data, I will conduct an in-depth, step-by-step analysis to detect anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "With all inputs ready, including object identities, descriptions, and tracking, I will now perform thorough reasoning for anomaly detection. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Having collected all required data, I will now reason through it step by step to identify potential anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
-    "Now that I have objects, captions, and tracking results, I will begin a structured reasoning process for anomaly analysis. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
+    "Now that I have objects, narrates, and tracking results, I will begin a structured reasoning process for anomaly analysis. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "With complete information at hand, I will carry out a detailed reasoning process to analyze anomalies in the video. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Given all prior outputs, I will now perform a comprehensive step-by-step reasoning for anomaly detection. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Now that the necessary data is available, I will analyze it carefully through stepwise reasoning to uncover anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
-    "With objects, captions, and tracking information prepared, I will proceed with in-depth reasoning for anomaly detection. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
+    "With objects, narrates, and tracking information prepared, I will proceed with in-depth reasoning for anomaly detection. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Having all relevant data, I will now synthesize it through step-by-step reasoning to identify unusual patterns. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Now that everything is collected, I will perform a detailed reasoning process to analyze anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "With all inputs ready, I will begin a systematic reasoning process for anomaly detection. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
-    "Using the gathered objects, captions, and tracking data, I will now reason step by step to detect anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
+    "Using the gathered objects, narrates, and tracking data, I will now reason step by step to detect anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Now that I have complete context, I will conduct a thorough analysis through structured reasoning. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "With all required information available, I will now perform detailed reasoning to identify anomalies. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
     "Having assembled all prior results, I will proceed with a step-by-step analytical reasoning process. The reasoning trace will follow 6 steps of analysis, including observation, expectation, comparison, causation, classification, and severity. The answer format will match instruction format.",
@@ -212,13 +212,13 @@ ROUND_D_THINK = [
 def get_report_path(video_path):
     """Converts the video path to the corresponding report JSON path."""
     old_prefix = "/u/qilong/anomaly_detect/datasets/"
-    new_prefix = "/work/nvme/bgiv/qilong/stage3/"
+    new_prefix = "/work/nvme/bgiv/qilong/orchestrator/"
     return video_path.replace(old_prefix, new_prefix) + "_report.json"
 
 def get_obj_path(video_path):
     """Converts the video path to the corresponding obj JSON path."""
     old_prefix = "/u/qilong/anomaly_detect/datasets/"
-    new_prefix = "/work/nvme/bgiv/qilong/stage1/"
+    new_prefix = "/work/nvme/bgiv/qilong/segment/"
     return video_path.replace(old_prefix, new_prefix) + "_mask/obj.json"
 
 def create_multi_round_dataset(input_jsonl, output_jsonl):
@@ -275,9 +275,9 @@ def create_multi_round_dataset(input_jsonl, output_jsonl):
             # Round A info: object names directly loaded from obj.json
             info_A_str = f"<information>{json.dumps(obj_data, ensure_ascii=False)}</information>"
             
-            # Round B info: caption
-            caption = report_data.get("caption", "")
-            info_B_str = f"<information>{caption}</information>"
+            # Round B info: narrate
+            narrate = report_data.get("narrate", "")
+            info_B_str = f"<information>{narrate}</information>"
             
             # Round C info: state_changes and identified_events concat
             state_changes = report_data.get("state_changes", [])
@@ -327,12 +327,12 @@ def create_multi_round_dataset(input_jsonl, output_jsonl):
 
             # Round A
             hist_A = []
-            output_A = f"<think>{random.choice(ROUND_A_THINK)}</think>" + " <tool>\n{\n    \"name\": \"recog\",\n    \"arguments\": {\n        \"num_scan_frames\": 5\n    }\n}\n</tool>"
+            output_A = f"<think>{random.choice(ROUND_A_THINK)}</think>" + " <tool>\n{\n    \"name\": \"segment\",\n    \"arguments\": {\n        \"num_scan_frames\": 5\n    }\n}\n</tool>"
             sample_A = make_sample(hist_A, output_A)
             
             # Round B
             hist_B = [ [output_A, info_A_str] ]
-            output_B = f"<think>{random.choice(ROUND_B_THINK).format(objects=json.dumps(obj_data, ensure_ascii=False))}</think>" + " <tool>\n{\n    \"name\": \"caption\",\n    \"arguments\": {\n        \"objects\": " + json.dumps(obj_data, ensure_ascii=False) + "\n    }\n}\n</tool>"
+            output_B = f"<think>{random.choice(ROUND_B_THINK).format(objects=json.dumps(obj_data, ensure_ascii=False))}</think>" + " <tool>\n{\n    \"name\": \"narrate\",\n    \"arguments\": {\n        \"objects\": " + json.dumps(obj_data, ensure_ascii=False) + "\n    }\n}\n</tool>"
             sample_B = make_sample(hist_B, output_B)
             
             # Round C

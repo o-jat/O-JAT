@@ -18,7 +18,7 @@ class FakeCore:
     def rollout_steps(row, generate, **kwargs):
         observed=[]
         try:
-            for tool in ('recog','caption','track'):
+            for tool in ('segment','narrate','track'):
                 generate(row)
                 observed.append((yield tool,{}))
             generate(row)
@@ -36,27 +36,27 @@ class StageParallelTests(unittest.TestCase):
             return dict(active_seconds=1,observation=name)
         def default_phase(name,questions):
             q=questions[0]
-            if name=='stage3':self.assertEqual(q['native'],'native')
-            return [dict(active_seconds=2 if name=='stage2' else 3,value='native' if name=='stage2' else 'observation')]
+            if name=='orchestrator':self.assertEqual(q['native'],'native')
+            return [dict(active_seconds=2 if name=='track' else 3,value='native' if name=='track' else 'observation')]
         self.default_prepare=default_prepare;self.default_phase=default_phase
         core=SimpleNamespace(time=time,QuestionTimeout=TimeoutError,rollout_steps=FakeCore.rollout_steps)
         return StageParallelEngine(core,policy,prepare or default_prepare,phase or default_phase,
             lambda q,result:self.commits.append(result),lambda *a:None,clock_mode='active',workers=1)
 
-    def test_stage2_overlaps_other_sample_prepare_and_stage3(self):
-        a_stage2=threading.Event();b_prepared=threading.Event();a_finished=threading.Event()
+    def test_track_overlaps_other_sample_prepare_and_orchestrator(self):
+        a_track=threading.Event();b_prepared=threading.Event();a_finished=threading.Event()
         def prepare(q,name,args):
             if q['row']['question_id']=='b' and name=='track':
-                self.assertTrue(a_stage2.wait(3),'cohort barrier prevented stage2 from starting')
+                self.assertTrue(a_track.wait(3),'cohort barrier prevented track from starting')
                 b_prepared.set()
             return self.default_prepare(q,name,args)
         def phase(name,questions):
             qid=questions[0]['row']['question_id']
-            if name=='stage2' and qid=='a':
-                a_stage2.set();self.assertTrue(b_prepared.wait(3))
-            if name=='stage2' and qid=='b':
-                self.assertTrue(a_finished.wait(3),'stage3 waited for all stage2 work')
-            if name=='stage3' and qid=='a':a_finished.set()
+            if name=='track' and qid=='a':
+                a_track.set();self.assertTrue(b_prepared.wait(3))
+            if name=='track' and qid=='b':
+                self.assertTrue(a_finished.wait(3),'orchestrator waited for all track work')
+            if name=='orchestrator' and qid=='a':a_finished.set()
             return self.default_phase(name,questions)
         engine=self.build(prepare,phase)
         result=engine.run([{'question_id':'a'},{'question_id':'b'}])
@@ -68,15 +68,15 @@ class StageParallelTests(unittest.TestCase):
         phases=[]
         def phase(name,questions):
             qid=questions[0]['row']['question_id'];phases.append((qid,name))
-            if qid=='bad' and name=='stage2':return [dict(active_seconds=2,error=ValueError('tool failure'))]
+            if qid=='bad' and name=='track':return [dict(active_seconds=2,error=ValueError('tool failure'))]
             return self.default_phase(name,questions)
         engine=self.build(phase=phase)
         result={x['question_id']:x for x in engine.run([{'question_id':'bad'},{'question_id':'good'}])}
         self.assertFalse(result['bad']['valid']);self.assertTrue(result['good']['valid'])
-        self.assertNotIn(('bad','stage3'),phases)
-        self.assertEqual(result['good']['observations'],['recog','caption','observation'])
+        self.assertNotIn(('bad','orchestrator'),phases)
+        self.assertEqual(result['good']['observations'],['segment','narrate','observation'])
 
-    def test_general_queue_never_runs_prepare_and_stage3_concurrently(self):
+    def test_general_queue_never_runs_prepare_and_orchestrator_concurrently(self):
         lock=threading.Lock()
         def guarded(fn,*args):
             self.assertTrue(lock.acquire(blocking=False),'two general operations overlapped')
@@ -84,7 +84,7 @@ class StageParallelTests(unittest.TestCase):
             finally:lock.release()
         def prepare(*args):return guarded(self.default_prepare,*args)
         def phase(name,questions):
-            return guarded(self.default_phase,name,questions) if name=='stage3' else self.default_phase(name,questions)
+            return guarded(self.default_phase,name,questions) if name=='orchestrator' else self.default_phase(name,questions)
         engine=self.build(prepare,phase)
         self.assertEqual(len(engine.run([{'question_id':str(i)} for i in range(20)])),20)
 
@@ -107,7 +107,7 @@ class StageParallelTests(unittest.TestCase):
         exec(compile(ast.Module(body=[fn],type_ignores=[]),'generate-fixture','exec'),ns)
         value,elapsed=ns['generate']({'clock':SimpleNamespace(remaining=lambda:100)},None,'normal')
         self.assertEqual((value,elapsed),('output',2))
-        self.assertEqual(events,[('lock','stage2'),'timer','policy','timer',('unlock','stage2')])
+        self.assertEqual(events,[('lock','track'),'timer','policy','timer',('unlock','track')])
 
 
 if __name__=='__main__':unittest.main()

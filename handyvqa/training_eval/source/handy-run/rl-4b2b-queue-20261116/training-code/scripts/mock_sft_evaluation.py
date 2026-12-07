@@ -38,13 +38,13 @@ def main():
     assignments = {r['question_id']: i % 6 for i,r in enumerate(rows)}
     def tool(name, **arguments):
         return '<think>MOCK action</think><tool>' + json.dumps(dict(name=name, arguments=arguments)) + '</tool>'
-    recog = tool('recog', num_scan_frames=5)
-    caption = tool('caption', objects=['MOCK_OBJECT'])
+    segment = tool('segment', num_scan_frames=5)
+    narrate = tool('narrate', objects=['MOCK_OBJECT'])
     track = tool('track', fps=3)
     answer = '<think>MOCK answer</think><answer>{"report":"MOCK ONLY","answer":0,"confidence":0.5}</answer>'
-    sequences = [[recog,caption,track,answer], [caption,recog,track,answer],
-                 [recog,recog,track,answer], [answer], [track,recog,track,answer],
-                 ['MOCK invalid action',recog,caption,track,answer]]
+    sequences = [[segment,narrate,track,answer], [narrate,segment,track,answer],
+                 [segment,segment,track,answer], [answer], [track,segment,track,answer],
+                 ['MOCK invalid action',segment,narrate,track,answer]]
     interrupted = []
     counts = Counter()
     class MockPolicy:

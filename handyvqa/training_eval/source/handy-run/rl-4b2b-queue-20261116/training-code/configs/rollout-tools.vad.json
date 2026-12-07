@@ -4,7 +4,7 @@
   "thirdparty_root": "/scratch/ziyir2/GU_SFT/tools/thirdparty",
   "graph_config": "/u/ziyir2/GU_SFT/TubeletGraph/configs/default.yaml",
   "qwen_model": "/scratch/ziyir2/GU_SFT/cache/huggingface/hub/models--Qwen--Qwen3-VL-32B-Instruct/snapshots/0cfaf48183f594c314753d30a4c4974bc75f3ccb",
-  "stage2_model": "/scratch/ziyir2/GU_SFT/models/Qwen3-VL-32B-stage2-SFT-merged",
+  "track_model": "/scratch/ziyir2/GU_SFT/models/Qwen3-VL-32B-stage2-SFT-merged",
   "sam3_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/sam3.pt",
   "sam2_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/sam2.1_hiera_large.pt",
   "cropformer_checkpoint": "/scratch/ziyir2/GU_SFT/models/tools/CropFormer_hornet_3x_03823a.pth",

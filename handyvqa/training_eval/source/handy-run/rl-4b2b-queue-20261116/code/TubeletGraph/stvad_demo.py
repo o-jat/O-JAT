@@ -23,8 +23,8 @@ File Structure:
     │   └── vlm_mask_grounded.py
     └── TubeletGraph/
         └── vlm/
-            ├── prompt_vlm.py      # Stage 2: State tracking
-            └── prompt_vad.py      # Stage 3&4: Anomaly detection
+            ├── prompt_vlm.py      # track: State tracking
+            └── prompt_vad.py      # orchestrator&4: Anomaly detection
 """
 
 import os
@@ -60,9 +60,9 @@ class STVADFramework:
         # Define script paths relative to base directory
         self.vlm_mask_script = osp.join(self.base_dir, "annotate", "vlm_mask_grounded.py")
         self.quick_run_script = osp.join(self.base_dir, "quick_run.py")
-        # Stage 3&4: Use prompt_vad.py for anomaly detection with chain-of-thought reasoning
+        # orchestrator&4: Use prompt_vad.py for anomaly detection with chain-of-thought reasoning
         self.prompt_vad_script = osp.join(self.base_dir, "TubeletGraph", "vlm", "prompt_vad.py")
-        # Stage 2 (optional): Use prompt_vlm.py for state tracking only
+        # track (optional): Use prompt_vlm.py for state tracking only
         self.prompt_vlm_script = osp.join(self.base_dir, "TubeletGraph", "vlm", "prompt_vlm.py")
         
         # Verify scripts exist
@@ -162,7 +162,7 @@ class STVADFramework:
             if check:
                 sys.exit(1)
             return False, str(e)
-    def stage1_object_grounding(
+    def segment_object_grounding(
         self,
         video_path: str,
         vlm_model: str = "gpt4v",
@@ -171,7 +171,7 @@ class STVADFramework:
         scan_frames: bool = True,       
         threshold: float = 0.1          
     ) -> Tuple[str, str, bool]:
-    # def stage1_object_grounding(
+    # def segment_object_grounding(
     #     self,
     #     video_path: str,
     #     vlm_model: str = "gpt4v",
@@ -179,7 +179,7 @@ class STVADFramework:
     #     auto_mode: bool = True
     # ) -> Tuple[str, str, bool]:
         """
-        Stage 1: Object Grounding and Segmentation
+        segment: Object Grounding and Segmentation
         
         Uses VLM to identify and segment objects in the video.
         
@@ -193,7 +193,7 @@ class STVADFramework:
             Tuple of (frames_dir, mask_path, success)
         """
         self.log("="*60, "INFO")
-        self.log("STAGE 1: Object Grounding", "STAGE")
+        self.log("SEGMENT: Object Grounding", "STAGE")
         self.log("="*60, "INFO")
         
         video_name = Path(video_path).stem
@@ -255,7 +255,7 @@ class STVADFramework:
         
         return frames_dir, mask_path, success
     
-    def stage2_object_tracking(
+    def track_object_tracking(
         self,
         frames_dir: str,
         mask_path: str,
@@ -263,7 +263,7 @@ class STVADFramework:
         method: str = "Ours"
     ) -> Tuple[str, str, bool]:
         """
-        Stage 2: Object-Centric Tracking
+        track: Object-Centric Tracking
         
         Tracks objects across frames using TubeletGraph pipeline.
         
@@ -277,7 +277,7 @@ class STVADFramework:
             Tuple of (prediction_name, video_name, success)
         """
         self.log("="*60, "INFO")
-        self.log("STAGE 2: Object-Centric Tracking", "STAGE")
+        self.log("TRACK: Object-Centric Tracking", "STAGE")
         self.log("="*60, "INFO")
         
         cmd = [
@@ -339,7 +339,7 @@ class STVADFramework:
         
         return base_name
     
-    # def stage3_state_analysis(
+    # def orchestrator_state_analysis(
     #     self,
     #     video_path: str,
     #     prediction_name: str,
@@ -348,7 +348,7 @@ class STVADFramework:
     #     vlm_model: str = "openai"
     # ) -> Tuple[Dict, bool]:
     #     """
-    #     Stage 3 & 4: State Change Analysis and Anomaly Detection
+    #     orchestrator & 4: State Change Analysis and Anomaly Detection
         
     #     Uses VLM with chain-of-thought reasoning to analyze object states 
     #     and detect anomalies through a 6-step reasoning process:
@@ -370,7 +370,7 @@ class STVADFramework:
     #         Tuple of (anomaly_report, success)
     #     """
     #     self.log("="*60, "INFO")
-    #     self.log("STAGE 3 & 4: State Analysis and Anomaly Detection", "STAGE")
+    #     self.log("ORCHESTRATOR & 4: State Analysis and Anomaly Detection", "STAGE")
     #     self.log("="*60, "INFO")
         
     #     # Build command for prompt_vad.py (the anomaly detection script)
@@ -404,7 +404,7 @@ class STVADFramework:
     #     self.log(f"Anomaly report saved to: {report_path}", "SUCCESS")
         
     #     return report, success
-    def stage3_state_analysis(
+    def orchestrator_state_analysis(
             self,
             video_path: str,
             prediction_name: str,
@@ -413,13 +413,13 @@ class STVADFramework:
             vlm_model: str = "openai"
         ) -> Tuple[Dict, bool]:
             """
-            Stage 3 & 4: State Change Analysis and Anomaly Detection
+            orchestrator & 4: State Change Analysis and Anomaly Detection
             
             Runs prompt_vad.py which saves a full JSON report, then reads it back.
             Does NOT overwrite the report — prompt_vad.py is the authoritative source.
             """
             self.log("="*60, "INFO")
-            self.log("STAGE 3 & 4: State Analysis and Anomaly Detection", "STAGE")
+            self.log("ORCHESTRATOR & 4: State Analysis and Anomaly Detection", "STAGE")
             self.log("="*60, "INFO")
             
             video_name = Path(video_path).stem
@@ -764,32 +764,32 @@ REASONING TRACE:
         
         video_name = Path(video_path).stem
         
-        # Stage 1: Object Grounding
-        frames_dir, mask_path, stage1_success = self.stage1_object_grounding(
+        # segment: Object Grounding
+        frames_dir, mask_path, segment_success = self.segment_object_grounding(
             video_path, vlm_model, target_fps, auto_mode
         )
         
-        if not stage1_success:
-            self.log("Stage 1 failed, aborting pipeline", "ERROR")
+        if not segment_success:
+            self.log("segment failed, aborting pipeline", "ERROR")
             return {"success": False, "stage": 1, "error": "Object grounding failed"}
         
-        # Stage 2: Object Tracking
-        prediction_name, video_name, stage2_success = self.stage2_object_tracking(
+        # track: Object Tracking
+        prediction_name, video_name, track_success = self.track_object_tracking(
             frames_dir, mask_path, target_fps, method
         )
         
-        if not stage2_success:
-            self.log("Stage 2 failed, aborting pipeline", "ERROR")
+        if not track_success:
+            self.log("track failed, aborting pipeline", "ERROR")
             return {"success": False, "stage": 2, "error": "Object tracking failed"}
         
-        # Stage 3 & 4: State Analysis and Anomaly Detection
-        anomaly_report, stage3_success = self.stage3_state_analysis(
+        # orchestrator & 4: State Analysis and Anomaly Detection
+        anomaly_report, orchestrator_success = self.orchestrator_state_analysis(
             video_path, prediction_name, sample_interval, 
             detect_anomalies=True, vlm_model=vlm_model
         )
         
-        if not stage3_success:
-            self.log("Stage 3/4 failed", "WARNING")
+        if not orchestrator_success:
+            self.log("orchestrator/4 failed", "WARNING")
         
         # Generate and display summary
         summary = self.generate_summary_report(anomaly_report, video_path)

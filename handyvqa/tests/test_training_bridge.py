@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-import build_sft_data
+import build_orchestrator_enhance_data
 from test_distillation import Fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ class TrainingBridgeTests(unittest.TestCase):
         fixture = Fixture()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
-        build_sft_data.create_multi_round_dataset(fixture.input, fixture.output)
+        build_orchestrator_enhance_data.create_multi_round_dataset(fixture.input, fixture.output)
         package = ROOT/'training_eval/source/handy-run/rl-4b2b-queue-20261116/training-code'
         env = {**os.environ, 'PYTHONPATH': str(package)}
         result = subprocess.run([sys.executable, '-c',
@@ -28,7 +28,7 @@ class TrainingBridgeTests(unittest.TestCase):
         summary = json.loads(result.stdout)
         self.assertEqual(summary['rows'], 4)
         self.assertEqual(summary['questions'], 1)
-        self.assertEqual(summary['stages'], {'recog': 1, 'caption': 1, 'track': 1, 'answer': 1})
+        self.assertEqual(summary['stages'], {'segment': 1, 'narrate': 1, 'track': 1, 'answer': 1})
 
     def test_generated_configuration_resolves_checkout_paths(self):
         import yaml

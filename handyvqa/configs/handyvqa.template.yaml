@@ -1,5 +1,5 @@
 name: Native O-VAD with HanDyVQA task instructions
-stage1_filter:
+segment_filter:
   # Suppress near-identical masks from different object prompts before painting.
   cross_prompt_iou: 0.8
   # Applied to full-image candidates AND remaining pixels after label painting.
@@ -88,13 +88,13 @@ distillation:
   sam3_gpu: 0
   tracking_gpu: 1
   # Versioned policies prevent reuse of evidence produced by the previous pipeline.
-  stage1_target_policy: question_relevant_v1
-  stage2_instance_policy: grounded_identity_v2
-  stage1_scan_policy: missing_targets_v1
-  stage1_initial_scan_frames: 5
-  stage1_additional_scan_frames: 5
-  stage2_mask_policy: nonempty_masks_v1
-  # Only incorrect answers call the GPT judge. Retry 1 can reuse Stage 1/2.
+  segment_target_policy: question_relevant_v1
+  track_instance_policy: grounded_identity_v2
+  segment_scan_policy: missing_targets_v1
+  segment_initial_scan_frames: 5
+  segment_additional_scan_frames: 5
+  track_mask_policy: nonempty_masks_v1
+  # Only incorrect answers call the GPT judge. Retry 1 can reuse segment/2.
   # Retry 2 always runs every stage again. The limit excludes the initial attempt.
   max_corrective_retries: 2
   judge_model: gpt-4.1

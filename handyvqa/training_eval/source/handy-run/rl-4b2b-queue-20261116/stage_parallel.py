@@ -5,7 +5,7 @@ from batch_engine import BatchEngine, QuestionClock, REAL_MONOTONIC
 
 
 class StageParallelEngine(BatchEngine):
-    """One general queue (prepare/stage3), one specialist queue, one policy lane.
+    """One general queue (prepare/orchestrator), one specialist queue, one policy lane.
 
     The worker additionally fences policy calls against the tool group sharing
     its GPU. A question has at most one outstanding operation and cannot advance
@@ -69,7 +69,7 @@ class StageParallelEngine(BatchEngine):
 
                 def submit_phase(q, phase):
                     self.progress(q, phase+'_queued')
-                    pool = specialist if phase == 'stage2' else general
+                    pool = specialist if phase == 'track' else general
                     pending[pool.submit(self.run_phase, phase, [q])] = (q, phase)
 
                 for q in questions:
@@ -101,7 +101,7 @@ class StageParallelEngine(BatchEngine):
                                 q.update(context=result['context'],
                                          track_active_seconds=result['active_seconds'],
                                          tool_env=result['env'], tool_response=result['response'])
-                                submit_phase(q, 'stage2')
+                                submit_phase(q, 'track')
                             else:
                                 submit_policy(q, observation=result['observation'])
                         else:
@@ -112,9 +112,9 @@ class StageParallelEngine(BatchEngine):
                             q['track_active_seconds'] += result['active_seconds']
                             if result.get('error') is not None:
                                 submit_policy(q, error=result['error'])
-                            elif phase == 'stage2':
+                            elif phase == 'track':
                                 q['native'] = result['value']
-                                submit_phase(q, 'stage3')
+                                submit_phase(q, 'orchestrator')
                             else:
                                 submit_policy(q, observation=result['value'])
                 if any(q['result'] is None for q in questions):

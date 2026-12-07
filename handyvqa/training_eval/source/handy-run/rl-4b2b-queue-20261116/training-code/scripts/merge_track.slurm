@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=gu-stage2-merge
+#SBATCH --job-name=gu-track-merge
 #SBATCH --partition=secondary
 #SBATCH --account=ziyir2-ic
 #SBATCH --nodes=1
@@ -23,7 +23,7 @@ export PYTHONUNBUFFERED=1
 export HF_HUB_DOWNLOAD_TIMEOUT=120
 source "$GU_SFT_STORAGE/venvs/merge/bin/activate"
 python -m pip freeze > "$GU_SFT_STORAGE/logs/merge-${SLURM_JOB_ID}-packages.txt"
-python scripts/merge_stage2_adapter.py \
+python scripts/merge_track_adapter.py \
   --base Qwen/Qwen3-VL-32B-Instruct \
   --adapter QiLong26/Qwen3-VL-32B-stage2-SFT-adapter \
   --device-map cpu --allow-download

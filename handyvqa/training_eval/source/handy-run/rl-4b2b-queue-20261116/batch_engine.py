@@ -97,12 +97,12 @@ class BatchEngine:
                                 if result.get('context') is not None:
                                     q['context']=result['context'];q['track_active_seconds']=result['active_seconds']
                                     q['tool_env']=result['env'];q['tool_response']=result['response'];parked.append(q)
-                                    self.progress(q,'awaiting_stage2')
+                                    self.progress(q,'awaiting_track')
                                 elif result.get('error') is not None:submit(q,error=result['error'])
                                 else:submit(q,observation=result['observation'])
                     if parked:
                         batch,parked=parked,[]
-                        for phase in ('stage2','stage3'):
+                        for phase in ('track','orchestrator'):
                             eligible=[q for q in batch if not q.get('phase_error')]
                             if not eligible:break
                             self.phase_status(phase,len(eligible))
@@ -111,10 +111,10 @@ class BatchEngine:
                                 q['clock'].charge(result['active_seconds'])
                                 q['track_active_seconds']+=result['active_seconds']
                                 if result.get('error') is not None:q['phase_error']=result['error']
-                                elif phase=='stage2':q['native']=result['value']
+                                elif phase=='track':q['native']=result['value']
                                 else:q['observation']=result['value']
                                 self.progress(q,phase+'_complete')
-                        self.phase_status('stage1',sum(q['result'] is None for q in questions))
+                        self.phase_status('segment',sum(q['result'] is None for q in questions))
                         for q in batch:
                             error=q.pop('phase_error',None)
                             submit(q,error=error,observation=q.get('observation'))

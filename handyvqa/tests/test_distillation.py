@@ -6,7 +6,7 @@ import types
 import unittest
 from unittest.mock import patch
 
-import build_sft_data as builder
+import build_orchestrator_enhance_data as builder
 import distill_handyvqa as runner
 from task_data import atomic_text, dumps, file_hash, loads, read, unwrap, validate, write
 import task_prompts as prompts
@@ -34,13 +34,13 @@ class Fixture(unittest.TestCase):
         self.row = {"question_id": "state_0001", "question_type": "state", "question": "Which side of the card is visible?",
                     "options": ["face", "back"], "answer_idx": [0], "video_path": str(self.video), "split": "train"}
         self.entry = {**self.row, "status": "accepted", "obj_path": str(self.root / "obj.json"),
-                      "stage1_path": str(self.root / "stage1.json"), "stage2_path": str(self.root / "stage2.json"),
+                      "segment_path": str(self.root / "segment.json"), "track_path": str(self.root / "track.json"),
                       "report_path": str(self.root / "report.json")}
         self.first = {"question_id": "state_0001", "run_signature": "fixture", "recognized_objects": ["card"],
-                      "grounding": GROUNDING, "caption": "A hand holds a card.", "recommended_fps": 4, "num_recognition_frames": 1}
+                      "grounding": GROUNDING, "narrate": "A hand holds a card.", "recommended_fps": 4, "num_recognition_frames": 1}
         self.second = {"question_id": "state_0001", "run_signature": "fixture", "structured_state": STATE,
                        "state_changes": [], "identified_events": []}
-        self.report = {**self.row, "status": "accepted", "run_signature": "fixture", "caption": self.first["caption"],
+        self.report = {**self.row, "status": "accepted", "run_signature": "fixture", "narrate": self.first["narrate"],
                        "grounding": GROUNDING, "structured_state": STATE, "state_changes": [], "identified_events": [],
                        **FINAL, "video_sha256": file_hash(self.video), "final_response": response(FINAL),
                        "system": prompts.SYSTEM_PROMPT, "min_confidence": 0.6}
@@ -50,20 +50,20 @@ class Fixture(unittest.TestCase):
         atomic_text(self.input, dumps(self.entry) + "\n")
 
     def save(self):
-        for key, value in (("obj_path", ["card"]), ("stage1_path", self.first),
-                           ("stage2_path", self.second), ("report_path", self.report)):
+        for key, value in (("obj_path", ["card"]), ("segment_path", self.first),
+                           ("track_path", self.second), ("report_path", self.report)):
             write(self.entry[key], value)
 
 
 class BuilderTests(Fixture):
-    def test_stage2_export_keeps_source_frames_without_changing_source_files(self):
+    def test_track_export_keeps_source_frames_without_changing_source_files(self):
         event = {"start_frame": 2, "end_frame": 4, "start_source_frame": 10, "end_source_frame": 20,
                  "start_time_seconds": 1 / 3, "end_time_seconds": 2 / 3,
                  "change_type": "movement", "object_idx": "0", "description": "The card turns."}
         self.second["state_changes"] = [event]
         self.report["state_changes"] = [copy.deepcopy(event)]
         self.save()
-        before = {key: file_hash(self.entry[key]) for key in ("stage1_path", "stage2_path", "report_path")}
+        before = {key: file_hash(self.entry[key]) for key in ("segment_path", "track_path", "report_path")}
         samples = builder.make_samples(self.entry, self.root)
         exported = loads(samples[-1]["history"][2][1].removeprefix("<information>").removesuffix("</information>"))
         self.assertEqual(exported["state_changes"], [{"start_source_frame": 10, "end_source_frame": 20,
@@ -72,25 +72,25 @@ class BuilderTests(Fixture):
         self.assertEqual(samples[-1]["output"], self.report["final_response"])
         self.assertEqual(before, {key: file_hash(self.entry[key]) for key in before})
 
-    def test_stage2_export_filters_nested_records_without_mutating_input(self):
+    def test_track_export_filters_nested_records_without_mutating_input(self):
         second = copy.deepcopy(self.second)
         second["identified_events"] = [{"instance": "card_1", "object_idx": "0", "interaction": {
             "start_frame": 2, "end_frame": 4, "change_type": "movement", "object_idx": "0",
             "start_time_seconds": 0.3, "end_time_seconds": 0.6,
             "start_source_frame": 10, "end_source_frame": 20, "action_verb": "turn"}}]
         before = copy.deepcopy(second)
-        observation = builder.stage2_observation(second)
+        observation = builder.track_observation(second)
         self.assertEqual(second, before)
         self.assertEqual(observation["identified_events"], [{"instance": "card_1", "interaction": {
             "start_source_frame": 10, "end_source_frame": 20, "action_verb": "turn"}}])
 
-    def test_stage2_export_preserves_duplicate_descriptions_and_event_order(self):
+    def test_track_export_preserves_duplicate_descriptions_and_event_order(self):
         second = copy.deepcopy(self.second)
         event = {"object_idx": "0", "description": "The card turns.",
                  "start_source_frame": 0, "end_source_frame": 10}
         second["state_changes"] = [copy.deepcopy(event), copy.deepcopy(event),
                                    {**event, "start_source_frame": 10, "end_source_frame": 20}]
-        result = builder.stage2_observation(second)["state_changes"]
+        result = builder.track_observation(second)["state_changes"]
         self.assertEqual(result, [{k: v for k, v in e.items() if k != "object_idx"}
                                   for e in second["state_changes"]])
         self.assertEqual(len(result), 3)
@@ -114,17 +114,17 @@ class BuilderTests(Fixture):
                 self.assertTrue(pair[1].startswith("<information>"))
 
     def test_relative_stage_paths(self):
-        row = {**self.entry, **{key: Path(self.entry[key]).name for key in ("obj_path", "stage1_path", "stage2_path", "report_path")}}
+        row = {**self.entry, **{key: Path(self.entry[key]).name for key in ("obj_path", "segment_path", "track_path", "report_path")}}
         self.assertEqual(len(builder.make_samples(row, self.root)), 4)
 
     def test_missing_stage_fails_without_output(self):
-        Path(self.entry["stage2_path"]).unlink()
+        Path(self.entry["track_path"]).unlink()
         with self.assertRaises(ValueError):
             builder.create_multi_round_dataset(self.input, self.output)
         self.assertFalse(self.output.exists())
 
     def test_changed_report_rejected(self):
-        self.report["caption"] = "Different caption"
+        self.report["narrate"] = "Different narrate"
         self.save()
         with self.assertRaisesRegex(ValueError, "disagree"):
             builder.make_samples(self.entry, self.root)
@@ -195,7 +195,7 @@ class RuntimeTests(Fixture):
         self.client = types.SimpleNamespace(responses=types.SimpleNamespace(create=create))
 
     def test_identical_system_in_every_stage_and_cached(self):
-        for stage in ("stage1", "stage2", "stage3"):
+        for stage in ("segment", "track", "orchestrator"):
             with patch.dict(os.environ, {"OVAD_TASK_STAGE": stage}):
                 self.assertEqual(loads(runtime.ask("Describe.", client=self.client)), FINAL)
                 runtime.ask("Describe.", client=self.client)
@@ -208,7 +208,7 @@ class RuntimeTests(Fixture):
             self.assertNotIn("accepted_indices", path.read_text())
 
     def test_private_correction_is_explicit(self):
-        with patch.dict(os.environ, {"OVAD_TASK_STAGE": "stage3"}):
+        with patch.dict(os.environ, {"OVAD_TASK_STAGE": "orchestrator"}):
             runtime.ask("Check.", client=self.client, private=True)
         self.assertIn("accepted_indices", dumps(self.calls[0]))
 
@@ -243,7 +243,7 @@ class RuntimeTests(Fixture):
         system = prompts.SYSTEM_PROMPT.lower()
         for term in ("stage 1", "stage 2", "stage 3", "anomal", "severity", "exactly once", "permitted tool"):
             self.assertNotIn(term, system)
-        for tool in ("recog", "caption", "track"):
+        for tool in ("segment", "narrate", "track"):
             self.assertIn('"name": "' + tool + '"', system)
         for text in (prompts.GROUNDING, prompts.STATE, prompts.REPORT, *[x[0][1] for x in prompts.tracking_prompts("pink", "blue").values()]):
             self.assertNotIn("anomal", text.lower())
@@ -303,12 +303,12 @@ class RunnerTests(Fixture):
                                  "sample_interval": 10, "min_confidence": 0.6,
                                  "tracking_frame_stride": stride}}
         if relevant_only:
-            cfg["distillation"]["stage1_target_policy"] = "question_relevant_v1"
+            cfg["distillation"]["segment_target_policy"] = "question_relevant_v1"
         calls = []
         class Native:
             adapter = types.SimpleNamespace()
-            def stage1_object_grounding(inner, video, metadata, grounding_selector=None):
-                calls.append("stage1")
+            def segment_object_grounding(inner, video, metadata, grounding_selector=None):
+                calls.append("segment")
                 frames = self.root / "native_frames"
                 frames.mkdir()
                 for index in range(count):
@@ -318,7 +318,7 @@ class RunnerTests(Fixture):
                     selected = grounding_selector(str(frames), ["card"], "A hand holds a card.")
                     self.assertEqual(selected, GROUNDING["question_relevant_entities"])
                     calls.append("segment_relevant")
-                directory = output / "stage1/state_0001_mask"
+                directory = output / "segment/state_0001_mask"
                 mask = directory / "0000000.png"
                 atomic_text(mask, "mock mask")
                 write(directory / "obj.json", ["card"])
@@ -327,8 +327,8 @@ class RunnerTests(Fixture):
                         "tracking_targets": [{"mask_id": 1, "entity": selected[0]}],
                         "unresolved_entities": []})
                 return str(frames), str(mask), True, list(range(count)), "A hand holds a card.", 4, anchor
-            def stage2_tracking(inner, *args, **kwargs):
-                calls.append("stage2")
+            def track_tracking(inner, *args, **kwargs):
+                calls.append("track")
                 from task_sampling import select_positions
                 selected = select_positions(count, stride, anchor)
                 images = sorted(Path(args[1]).glob("*.jpg"))
@@ -344,24 +344,24 @@ class RunnerTests(Fixture):
                 calls.append("grounding")
             value = {"grounding": GROUNDING, "state": STATE, "report_draft": FINAL}[name]
             if name == "report_draft":
-                write(output / "samples/state_0001/vlm_responses/stage3/report_draft_mock.json", {"response": response(value)})
+                write(output / "samples/state_0001/vlm_responses/orchestrator/report_draft_mock.json", {"response": response(value)})
             return dumps(value)
-        pipeline_module = types.SimpleNamespace(_select_caption_frames=lambda path, max_frames=8: [])
+        pipeline_module = types.SimpleNamespace(_select_narrate_frames=lambda path, max_frames=8: [])
         cv2_module = types.SimpleNamespace(CAP_PROP_FPS=5, VideoCapture=lambda path:
                             types.SimpleNamespace(get=lambda prop: 30, release=lambda: None))
         with patch.dict("sys.modules", {"pipeline": pipeline_module, "cv2": cv2_module}), patch.object(runner, "ask", ask), patch.dict(os.environ):
             entry = runner.distill_one(Native(), self.row, cfg, output, "fixture-run")
             self.assertEqual(entry["status"], "accepted")
-            self.assertEqual(read(entry["stage2_path"])["tracking_frame_stride"], stride)
+            self.assertEqual(read(entry["track_path"])["tracking_frame_stride"], stride)
             if relevant_only:
-                self.assertEqual(read(entry["stage1_path"])["tracking_targets"][0]["mask_id"], 1)
+                self.assertEqual(read(entry["segment_path"])["tracking_targets"][0]["mask_id"], 1)
             atomic_text(self.input, dumps(entry) + "\n")
             summary = builder.create_multi_round_dataset(self.input, self.output)
             self.assertEqual(summary["sft_samples"], 4)
             resumed = runner.distill_one(Native(), self.row, cfg, output, "fixture-run")
             self.assertEqual(resumed, entry)
-            self.assertEqual(calls, ["stage1", "grounding", "segment_relevant", "stage2"]
-                             if relevant_only else ["stage1", "stage2"])
+            self.assertEqual(calls, ["segment", "grounding", "segment_relevant", "track"]
+                             if relevant_only else ["segment", "track"])
 
 
 if __name__ == "__main__":

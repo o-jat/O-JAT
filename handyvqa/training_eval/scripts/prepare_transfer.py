@@ -26,6 +26,25 @@ def main():
   original=s
   for old,new in replacements:s=s.replace(old,new)
   if s!=original:f.write_text(s);modified.append(str(f.relative_to(r)))
+ # Normalize legacy checkpoint tool names in copied prompts/trajectories only.
+ # Raw question/option metadata, labels, hashes and source annotations stay intact.
+ import sys
+ sys.path.insert(0, str(c/'training-code'))
+ from gu_sft.checkpoint_compat import normalize_trajectory_text
+ for f in r.rglob('*.jsonl'):
+  rows=[];changed=False
+  for line in f.read_text().splitlines():
+   if not line.strip():continue
+   row=json.loads(line)
+   for key in ('system','history','output'):
+    if key not in row:continue
+    value=json.dumps(row[key],ensure_ascii=False)
+    normalized=normalize_trajectory_text(value)
+    if normalized!=value:row[key]=json.loads(normalized);changed=True
+   rows.append(row)
+  if changed:
+   f.write_text(''.join(json.dumps(row,ensure_ascii=False)+'\n' for row in rows))
+   modified.append(str(f.relative_to(r)))
  # Recreate only required internal links, always within the relocated tree.
  links={'policy-evaluation/thirdparty':'../ovad-evaluation/thirdparty',
         'partition-backup-20261112/thirdparty':'../ovad-evaluation/thirdparty',
@@ -41,7 +60,7 @@ def main():
  v['output_sha256']={n:digest(c/'data'/n) for n in v['output_sha256']};write(prep,v)
  # The preserved recipe's standalone CLI expects its training package at ROOT/code.
  runner=r/'standalone-rl';runner.mkdir();(runner/'code').symlink_to('../'+CAMPAIGN+'/training-code',target_is_directory=True)
- shutil.copy2(c/'training_recipe.py',runner/'training_recipe.py')
+ shutil.copy2(c/'training_recipe.py',runner/'orchestrator_rl.py')
  write(runner/'config.json',dict(sft_model=str(c/'training/sft/final'),judge_model=str(r/'models/Qwen3-VL-32B-Instruct'),train_jsonl=str(r/'data/rl-resume70/train.jsonl'),output_dir=str(c/'training/rl'),frame_cache=str(r/'cache/rl-frames'),judge_cache=str(r/'cache/rl-judge.sqlite3'),policy_gpus=['0','1'],judge_gpu='2',resume=False))
  for rel in ['models','cache','media/train','media/eval',CAMPAIGN+'/training',CAMPAIGN+'/results']:(r/rel).mkdir(parents=True,exist_ok=True)
  # Active deployment and hashes are historical references. The independent commands below

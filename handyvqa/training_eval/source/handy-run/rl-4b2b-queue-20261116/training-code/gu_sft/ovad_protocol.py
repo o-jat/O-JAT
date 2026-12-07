@@ -7,7 +7,7 @@ from pathlib import Path
 from .ovad_prompts import SYSTEM_PROMPT
 
 MAX_ATTEMPTS = 2
-NATIVE_KINDS = {'bbox', 'objects', 'caption', 'labels', 'action', 'yesno', 'native'}
+NATIVE_KINDS = {'bbox', 'objects', 'narrate', 'labels', 'action', 'yesno', 'native'}
 NATIVE_SYSTEM_PROMPT = ('Observe the supplied visual evidence for the question. '
                         'Follow the response format in the user request. '
                         'Preserve uncertainty and do not invent unseen events.')
@@ -20,8 +20,8 @@ class ObservationFailure(RuntimeError):
 def schema_for(prompt, name):
     if name in {'state', 'report', 'final_answer', 'report_draft'}:
         return 'state' if name == 'state' else 'report', None
-    if name == 'caption':
-        return 'caption', None
+    if name == 'narrate':
+        return 'narrate', None
     if name in {'grounding', 'grounding_recheck'}:
         if 'recognized_objects' in prompt and 'question_relevant_entities' in prompt:
             return 'grounding', None
@@ -119,7 +119,7 @@ def ask(prompt, images=(), *, client=None, model=None, content=None, private=Fal
     messages = [{'role': 'system', 'content': system}, {'role': 'user', 'content': blocks}]
     signature = digest(dict(messages=messages, model=model, protocol=protocol,
                             endpoint=os.environ.get('OVAD_VLM_BASE_URL', '')))
-    stage = os.environ.get('OVAD_TASK_STAGE', 'stage1')
+    stage = os.environ.get('OVAD_TASK_STAGE', 'segment')
     canonical = sample / 'vlm_responses' / stage / f'{name}_{signature}.json'
     archive = sample / 'vlm_format_retries' / stage / canonical.stem
     if canonical.exists():

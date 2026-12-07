@@ -28,7 +28,7 @@ def main():
     request=json.loads(Path(a.request).read_text());phase=request['phase']
     for item in request['items']:
         context=item['context'];config=context['config'];sys.path.insert(0,config['repo'])
-        env=dict(item['env'],QWEN_MODEL_PATH=config['stage2_model' if phase=='stage2' else 'qwen_model'])
+        env=dict(item['env'],QWEN_MODEL_PATH=config['track_model' if phase=='track' else 'qwen_model'])
         budget=item['budget_seconds'];started=time.monotonic()
         def expired(signum,frame):raise BudgetExpired()
         old=signal.signal(signal.SIGALRM,expired)
@@ -36,8 +36,8 @@ def main():
             if budget<=0:raise BudgetExpired()
             signal.setitimer(signal.ITIMER_REAL,budget)
             with env_for(env):
-                if phase=='stage2':value=ops.stage2_native(config,context['state'],context['audit_path'])
-                else:value=ops.stage3_observation(**context,native=item['native'])
+                if phase=='track':value=ops.track_native(config,context['state'],context['audit_path'])
+                else:value=ops.orchestrator_observation(**context,native=item['native'])
             result=dict(value=value)
         except BudgetExpired:
             result=dict(error=dict(error='Active tracking budget exhausted',failure_kind='tool_timeout'))

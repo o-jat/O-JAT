@@ -4,7 +4,7 @@
   "thirdparty_root": "/work/nvme/bgiv/ziyir2/handy-run/partition-backup-20261112/thirdparty",
   "graph_config": "/work/nvme/bgiv/ziyir2/handy-run/policy-evaluation/config/graph-config.yaml",
   "qwen_model": "/work/nvme/bgiv/ziyir2/handy-run/models/Qwen3-VL-32B-Instruct",
-  "stage2_model": "/work/nvme/bgiv/ziyir2/handy-run/models/Qwen3-VL-32B-stage2-SFT-merged",
+  "track_model": "/work/nvme/bgiv/ziyir2/handy-run/models/Qwen3-VL-32B-stage2-SFT-merged",
   "sam3_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/sam3.pt",
   "sam2_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/sam2.1_hiera_large.pt",
   "cropformer_checkpoint": "/work/nvme/bgiv/ziyir2/handy-run/models/tools/CropFormer_hornet_3x_03823a.pth",
@@ -17,6 +17,6 @@
   "grounding_frame_interval": 10,
   "state_change_cache_dir": "/work/nvme/bgiv/ziyir2/handy-run/rl-4b2b-queue-20261116/cache/a40",
   "keep_artifacts": true,
-  "stage1_initial_scan_frames": 5,
-  "stage1_additional_scan_frames": 5
+  "segment_initial_scan_frames": 5,
+  "segment_additional_scan_frames": 5
 }

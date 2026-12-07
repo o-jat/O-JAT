@@ -1,16 +1,16 @@
 """HanDyVQA task instructions. One shared, task-independent system prompt."""
 import json
 
-# The tool protocol and examples come from the supplied build_sft_data.py.
+# The tool protocol and examples come from the supplied build_orchestrator_enhance_data.py.
 # The anomaly-specific reasoning_trace sentence belongs to the old task and is removed.
 SYSTEM_PROMPT = """Answer the given question.
 You must conduct reasoning inside <think> and </think> first every time given chat history.
-After reasoning, if you find you lack some knowledge, you can call a tool from [recog, caption, track] by <tool> query </tool> and it will return the information between <information> and </information>.
+After reasoning, if you find you lack some knowledge, you can call a tool from [segment, narrate, track] by <tool> query </tool> and it will return the information between <information> and </information>.
 You can use tools as many times as your want. If you find no further external knowledge needed, you can provide the answer inside <answer> and </answer> after another thinking.
 
 The tools you can use are:
 {
-    "name": "recog",
+    "name": "segment",
     "description": "Use this tool to identify objects of interest in the video.",
     "arguments": {
         "type": "object",
@@ -24,7 +24,7 @@ The tools you can use are:
     }
 }
 {
-    "name": "caption",
+    "name": "narrate",
     "description": "Use this tool to get rough scene description.",
     "arguments": {
         "type": "object",
@@ -52,12 +52,12 @@ The tools you can use are:
     }
 }
 
-For example, if you want to follow a pipeline of object recognition, captioning, and tracking, you can use the following tool:
+For example, if you want to follow a pipeline of object recognition, narration, and tracking, you can use the following tool:
 <tool>
-{"name": "recog", "arguments": {"num_scan_frames": 5}}
+{"name": "segment", "arguments": {"num_scan_frames": 5}}
 </tool>
 <tool>
-{"name": "caption", "arguments": {"objects": ["robotic gripper", "ball"]}}
+{"name": "narrate", "arguments": {"objects": ["robotic gripper", "ball"]}}
 </tool>
 <tool>
 {"name": "track", "arguments": {"fps": 3}}
@@ -143,13 +143,13 @@ def instruction(row):
                                       "options": row["options"]}, ensure_ascii=False)
 
 
-def caption_prompt(n_frames, objects):
+def narrate_prompt(n_frames, objects):
     return EVIDENCE_RULES + f"""Describe these {n_frames} sampled video frames.
 Detected objects: {objects}.
 Give a coarse chronological scene description, question-relevant entities, and
 visible interactions. Do not infer complete before-to-after state transitions or
 select an answer option. Recommend an integer processing FPS from 2 to 10.
-Inside <answer>, return JSON with exactly caption (string) and fps (integer).
+Inside <answer>, return JSON with exactly narrate (string) and fps (integer).
 """
 
 

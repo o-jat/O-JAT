@@ -42,15 +42,15 @@ class StageModel:
         self.child=None;self.model=None
 
     def route(self,phase):
-        model=self.config['stage2_model' if phase=='stage2' else 'qwen_model']
+        model=self.config['track_model' if phase=='track' else 'qwen_model']
         return json.loads(Path(self.routes).read_text())['models'][str(Path(model).resolve())]
 
     @contextmanager
     def locked(self,phase):
         # Acquire before starting per-question execution clocks and tool timeouts.
-        # General/CV work is serialized, but a different lane can use Stage 2.
+        # General/CV work is serialized, but a different lane can use track.
         if self.shared:
-            model=self.config['stage2_model' if phase=='stage2' else 'qwen_model']
+            model=self.config['track_model' if phase=='track' else 'qwen_model']
             with self.shared.locked(model):yield
             return
         if not self.routes:
@@ -60,7 +60,7 @@ class StageModel:
             yield
 
     def use(self,phase):
-        model=self.config['stage2_model' if phase=='stage2' else 'qwen_model']
+        model=self.config['track_model' if phase=='track' else 'qwen_model']
         if self.shared:
             # The allocation owner loads only while locked() holds the shared
             # tool lease, immediately before the actual tool operation.
@@ -133,7 +133,7 @@ def evaluate_plan(plan_path,cache):
                                  plan.get('model_reserves_gib'),plan.get('allocation_deadline_monotonic'),plan.get('shared_stage'))
     stage=cache['stage'];stage.run=run
     os.environ.pop('HANDY_SPECIALIST_READY',None)
-    contexts={};engine=None;phase_counter=0;question_states={};current_phase='stage1'
+    contexts={};engine=None;phase_counter=0;question_states={};current_phase='segment'
     phase_counter_lock=threading.Lock()
     def worker_status(phase,**fields):
         core.atomic_json(run/f'worker-{rank}.status.json',dict(rank=rank,pid=os.getpid(),phase=phase,
@@ -152,7 +152,7 @@ def evaluate_plan(plan_path,cache):
         if remaining<=0:raise core.QuestionTimeout('Active processing budget exhausted')
         # A40 policy shares a specialist GPU. Serialize their activations while
         # allowing the disjoint general group to continue other samples.
-        policy_group=next((phase for phase,key in [('stage2','specialist'),('stage1','general')]
+        policy_group=next((phase for phase,key in [('track','specialist'),('segment','general')]
                            if plan['policy_gpu'] in plan['runtime_profile'][key]['gpus']),None)
         with execution_lock(plan.get('policy_execution_lock'),plan.get('allocation_deadline_monotonic')):
             with stage.locked(policy_group) if parallel and policy_group else nullcontext():
@@ -167,7 +167,7 @@ def evaluate_plan(plan_path,cache):
         return value,elapsed
     def prepare(q,name,arguments):
         attempt,backend=directory(q)
-        with stage.locked('stage1'):
+        with stage.locked('segment'):
             started=REAL_MONOTONIC()
             try:
                 obs=backend.call(name,arguments,phase='prepare_track' if name=='track' else None,
@@ -221,7 +221,7 @@ def evaluate_plan(plan_path,cache):
             result=json.loads(path.read_text()) if path.exists() else dict(active_seconds=0,error=dict(error=f'Stage process exited {code}',failure_kind='execution'))
             if result.get('error'):
                 payload=result['error'];result['error']=ToolTimeout(payload['error']) if payload.get('failure_kind')=='tool_timeout' else ToolExecutionError(payload)
-            elif phase=='stage3':core.atomic_json(Path(q['tool_response']),dict(observation=result['value']))
+            elif phase=='orchestrator':core.atomic_json(Path(q['tool_response']),dict(observation=result['value']))
             results.append(result)
         return results
     def commit(q,result):
@@ -236,11 +236,11 @@ def evaluate_plan(plan_path,cache):
     def interrupted(signum,frame):raise core.RunInterrupted('Allocation interruption '+str(signum))
     for sig in (signal.SIGTERM,signal.SIGINT):signal.signal(sig,interrupted)
     try:
-        stage.use('stage1')
+        stage.use('segment')
         core.atomic_json(run/f'worker-{rank}.ready.json',dict(pid=os.getpid(),gpu=plan['tool_gpus'],policy_workers=1,stage_models=1))
         for offset in range(0,len(rows),plan['batch_size']):
-            cohort=rows[offset:offset+plan['batch_size']];phase_status('stage1',len(cohort))
-            question_states={q['question_id']:'stage1' for q in cohort}
+            cohort=rows[offset:offset+plan['batch_size']];phase_status('segment',len(cohort))
+            question_states={q['question_id']:'segment' for q in cohort}
             engine_type=StageParallelEngine if parallel else BatchEngine
             engine=engine_type(core,generate,prepare,run_phase,commit,checkpoint,clock_mode='active',workers=1,phase_status=phase_status)
             engine.progress=progress

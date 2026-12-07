@@ -41,7 +41,7 @@ def reward_components(text, row, parameters):
         valid = (isinstance(payload, dict) and set(payload) == {'name', 'arguments'}
                  and valid_tool_call(payload))
         result['schema_valid'] = result['arguments_valid'] = bool(valid)
-        required = {'recog': set(), 'caption': {'recog'}, 'track': {'recog', 'caption'}}[stage]
+        required = {'segment': set(), 'narrate': {'segment'}, 'track': {'segment', 'narrate'}}[stage]
         result['prerequisites_present'] = required.issubset(set(row.get('tool_evidence') or []))
         result['computed_reward'] = tool_reward(
             text, row.get('tool_evidence') or [], stage,
@@ -66,7 +66,7 @@ def reward_components(text, row, parameters):
 
 def summarize_completions(records, num_generations):
     summaries = {}
-    for stage in ('all', 'recog', 'caption', 'track', 'answer'):
+    for stage in ('all', 'segment', 'narrate', 'track', 'answer'):
         rows = [r for r in records if stage == 'all' or r['stage'] == stage]
         if not rows:
             continue

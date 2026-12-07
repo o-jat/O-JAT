@@ -79,14 +79,14 @@ class ParserTests(unittest.TestCase):
             write(context, {"row": {"question_id": "state_0144", "question": "Which side is visible?",
                                     "options": ["face", "back"], "answer_idx": [0]},
                             "sample_dir": str(root), "api": "responses", "max_output_tokens": 1000})
-            os.environ.update(OVAD_TASK_CONTEXT=str(context), OVAD_VLM_MODEL="mock", OVAD_TASK_STAGE="stage2")
+            os.environ.update(OVAD_TASK_CONTEXT=str(context), OVAD_VLM_MODEL="mock", OVAD_TASK_STAGE="track")
             requests = []
             def create(**kwargs):
                 requests.append(kwargs)
                 return types.SimpleNamespace(output_text=response(IDENTITY))
             client = types.SimpleNamespace(responses=types.SimpleNamespace(create=create))
             result = runtime.ask("Identify.", content=blocks("identify"), client=client, name="tracking")
-            cache = next((root / "vlm_responses/stage2").glob("*.json"))
+            cache = next((root / "vlm_responses/track").glob("*.json"))
             before = file_hash(cache)
             error = cache.with_suffix(".error.json")
             write(error, {"error_type": "ValueError", "signature": read(cache)["signature"]})

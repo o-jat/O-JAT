@@ -2,12 +2,12 @@
 """
 ablation_study.py — ST-VAD Ablation Study Runner
 
-Re-runs Stage 3 (VLM anomaly reasoning + visual verifier) using pre-computed
+Re-runs orchestrator (VLM anomaly reasoning + visual verifier) using pre-computed
 full_report.json files as inputs, with systematic component removal.
 
 Ablation IDs:
   0: full              — all inputs intact
-  1: w/o caption       — caption replaced with ""
+  1: w/o narrate       — narrate replaced with ""
   2: w/o state changes — state_changes replaced with []
   3: w/o CoT           — CoT reasoning chain replaced by direct single-shot prompt
   4: w/o verifier      — skip verify_anomalies_visually step
@@ -36,7 +36,7 @@ Usage (PhysAD):
   python ablation_study.py \\
     --dataset_path    /u/qilong/anomaly_detect/datasets/Phys-AD \\
     --vqa_file        /u/qilong/anomaly_detect/datasets/vqa_data/PhysAD_VQA.jsonl \\
-    --full_report_dir /work/nvme/bgiv/qilong/stage3/PhysAD \\
+    --full_report_dir /work/nvme/bgiv/qilong/orchestrator/PhysAD \\
     --dataset_name    PhysAD \\
     --fps 5 \\
     --ablation 0 1 2 3 4 \\
@@ -47,7 +47,7 @@ Usage (IPAD):
   python ablation_study.py \\
     --dataset_path    /u/qilong/anomaly_detect/datasets/IPAD/S02 \\
     --vqa_file        /u/qilong/anomaly_detect/datasets/vqa_data/IPAD_VQA.jsonl \\
-    --full_report_dir /work/nvme/bgiv/qilong/stage3/IPAD/IPAD_dataset \\
+    --full_report_dir /work/nvme/bgiv/qilong/orchestrator/IPAD/IPAD_dataset \\
     --dataset_name    IPAD_dataset \\
     --fps 5 \\
     --ablation 0 1 2 3 4 \\
@@ -201,7 +201,7 @@ def load_sample_frames(
 
 ABLATION_NAMES = {
     0: "full",
-    1: "wo_caption",
+    1: "wo_narrate",
     2: "wo_state_changes",
     3: "wo_CoT",
     4: "wo_verifier",
@@ -209,7 +209,7 @@ ABLATION_NAMES = {
 
 SYSTEM_PROMPT_ANOMALY = """You are an expert anomaly detection system for industrial processes.
 You have access to object tracking data including object metadata (descriptions, materials, 
-initial states), video caption, and fine-grained state change events detected across video frames.
+initial states), video narrate, and fine-grained state change events detected across video frames.
 
 Your role is to:
 1. Carefully study the tracked object metadata and state change events provided
@@ -233,7 +233,7 @@ ANOMALY CRITERIA:
 1. The anomalies should be related to OBJECT malfunction, flaw in object, irreversible 
 damage to object or industrial assembly line, others like object changes in location, 
 slight changes in shape, normal changes without damage, should NOT be included.
-2. Should NOT about the inconsistency of caption and frames.
+2. Should NOT about the inconsistency of narrate and frames.
 3. Should NOT about forecasting. For example, if anomaly is about damage but 
 damage is not directly shown, do NOT output damage "may happen".
 4. Should NOT about unrealistic. All cases are real world or simulated data, anomalies 
@@ -241,8 +241,8 @@ like "cardbox is leaking" should be regarded as analysis noise instead of anomal
 5. Should NOT about operation. Repetition or recurrence of same operation is normal for
 testing the object's functionality, do NOT regard it as abnormal.
 
-VIDEO CAPTION (from video sampled frames):
-{caption}
+VIDEO NARRATE (from video sampled frames):
+{narrate}
 
 TRACKED OBJECTS (from automatic detection and tracking):
 {object_info}
@@ -250,7 +250,7 @@ TRACKED OBJECTS (from automatic detection and tracking):
 STATE CHANGES DETECTED (from object-centric state tracking):
 {state_changes}
 
-Follow this 6-step reasoning chain. Ground every step in the video caption, tracked object 
+Follow this 6-step reasoning chain. Ground every step in the video narrate, tracked object
 metadata and state change events provided above.
 
 STEP 1 - OBSERVATION:
@@ -334,7 +334,7 @@ ANOMALY CRITERIA:
 1. The anomalies should be related to OBJECT malfunction, flaw in object, irreversible 
 damage to object or industrial assembly line, others like object changes in location, 
 slight changes in shape, normal changes without damage, should NOT be included.
-2. Should NOT about the inconsistency of caption and frames.
+2. Should NOT about the inconsistency of narrate and frames.
 3. Should NOT about forecasting. For example, if anomaly is about damage but 
 damage is not directly shown, do NOT output damage "may happen".
 4. Should NOT about unrealistic. All cases are real world or simulated data, anomalies 
@@ -342,8 +342,8 @@ like "cardbox is leaking" should be regarded as analysis noise instead of anomal
 5. Should NOT about operation. Repetition or recurrence of same operation is normal for
 testing the object's functionality, do NOT regard it as abnormal.
 
-VIDEO CAPTION (from video sampled frames):
-{caption}
+VIDEO NARRATE (from video sampled frames):
+{narrate}
 
 TRACKED OBJECTS (from automatic detection and tracking):
 {object_info}
@@ -475,7 +475,7 @@ def output_report_path(
 
     Example
     -------
-    report_path  = /work/.../stage3/PhysAD/sticky_roller/test/detach/0000_report.json
+    report_path  = /work/.../orchestrator/PhysAD/sticky_roller/test/detach/0000_report.json
     dataset_name = PhysAD
     ablation_id  = 1
     → rel        = sticky_roller/test/detach/0000_report.json
@@ -621,14 +621,14 @@ class AblationEngine:
         if self.verbose:
             logger.info(msg)
 
-    def _build_prompt(self, caption, object_info_str, state_changes_str, task_context) -> str:
+    def _build_prompt(self, narrate, object_info_str, state_changes_str, task_context) -> str:
         if self.ablation_id == 3:
             return PROMPT_DIRECT_ANOMALY.format(
-                task_context=task_context, caption=caption,
+                task_context=task_context, narrate=narrate,
                 object_info=object_info_str, state_changes=state_changes_str,
             )
         return PROMPT_ANOMALY_REASONING.format(
-            task_context=task_context, caption=caption,
+            task_context=task_context, narrate=narrate,
             object_info=object_info_str, state_changes=state_changes_str,
         )
 
@@ -641,7 +641,7 @@ class AblationEngine:
         t0 = time.time()
 
         # ── 1. Extract inputs from full_report ───────────────────────────────
-        caption: str        = str(full_report.get("caption", "") or "")
+        narrate: str        = str(full_report.get("narrate", "") or "")
         state_changes: List = list(full_report.get("state_changes", []) or [])
 
         obj_info: Dict[str, Dict] = {}
@@ -652,7 +652,7 @@ class AblationEngine:
 
         # ── 2. Apply ablation suppression ────────────────────────────────────
         if self.ablation_id == 1:
-            caption = ""
+            narrate = ""
         elif self.ablation_id == 2:
             state_changes = []
             obj_info      = {}
@@ -677,7 +677,7 @@ class AblationEngine:
             self._log(f"Using {len(images)} key frames for VLM.")
 
         # ── 5. Call VLM ───────────────────────────────────────────────────────
-        prompt   = self._build_prompt(caption, object_info_str, state_changes_str, task_context)
+        prompt   = self._build_prompt(narrate, object_info_str, state_changes_str, task_context)
         response = self.vlm_client.query(
             prompt=prompt,
             images=images,
@@ -698,7 +698,7 @@ class AblationEngine:
         # ── 7. Optional visual verifier ───────────────────────────────────────
         if self.ablation_id != 4 and frames and raw_anomalies:
             self._log("Running visual verifier …")
-            raw_anomalies = self._verify_anomalies(raw_anomalies, frames, caption)
+            raw_anomalies = self._verify_anomalies(raw_anomalies, frames, narrate)
 
         # ── 8. Compose output ─────────────────────────────────────────────────
         for i, a in enumerate(raw_anomalies):
@@ -720,7 +720,7 @@ class AblationEngine:
             "prediction_name":    full_report.get("prediction_name", ""),
             "ablation_id":        self.ablation_id,
             "ablation_name":      ABLATION_NAMES[self.ablation_id],
-            "caption":            caption,
+            "narrate":            narrate,
             "anomaly_detected":   is_anomalous,
             "num_anomalies":      len(raw_anomalies),
             "overall_confidence": overall_confidence,
@@ -736,7 +736,7 @@ class AblationEngine:
         self,
         anomalies: List[Dict],
         frames: List[Tuple[int, Any]],
-        caption: str,
+        narrate: str,
     ) -> List[Dict]:
         verified = []
         for anomaly in anomalies:
@@ -762,7 +762,7 @@ class AblationEngine:
                 anomaly_type=anomaly.get("anomaly_type", "unknown"),
                 anomaly_description=anomaly.get("description", ""),
                 affected_objects=", ".join(str(o) for o in anomaly.get("affected_objects", [])),
-                caption=caption,
+                narrate=narrate,
             )
             try:
                 resp    = self.vlm_client.query(
@@ -801,7 +801,7 @@ def get_parser() -> argparse.ArgumentParser:
         epilog="""
 Ablation IDs:
   0  full              all inputs intact
-  1  w/o caption       caption -> ""
+  1  w/o narrate       narrate -> ""
   2  w/o state changes state_changes -> []
   3  w/o CoT           direct single-shot prompt (no 6-step chain)
   4  w/o verifier      skip visual verification step
