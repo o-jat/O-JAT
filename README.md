@@ -1,4 +1,4 @@
-# O-JAT
+# O-JAT: Object-centric Reasoning-Action-Observation Joint Agentic Training for Video Understanding
 
 [Project webpage](https://o-jat.github.io/) · [Paper](http://arxiv.org/abs/2612.06478)
 
